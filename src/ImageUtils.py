@@ -1,0 +1,143 @@
+
+import cv2
+import numpy as np
+from scipy.ndimage import label
+from skimage.morphology import skeletonize as sk_skeletonize
+from scipy.signal import convolve2d
+
+
+# MARK: ImageUtils
+class ImageUtils:
+
+
+    # MARK: binarize
+    @staticmethod
+    def binarize(img: np.ndarray) -> np.ndarray:
+        if len(img.shape) == 3:
+            img = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
+        _, binary = cv2.threshold(img, 127, 255, cv2.THRESH_BINARY)
+        return binary
+
+
+    # MARK: invert_binary
+    @staticmethod
+    def invert_binary(binary_img: np.ndarray) -> np.ndarray:
+        return 255 - binary_img
+    
+
+    # MARK: mask_to_vis
+    @staticmethod
+    def mask_to_vis(mask: np.ndarray) -> np.ndarray:
+        """
+        Перетворює бінарну маску (0/1 або bool) у зображення для візуалізації (0/255, uint8).
+        """
+        mask_uint8 = (mask.astype(np.uint8)) * 255
+        return mask_uint8
+    
+
+    # MARK: combine_masks_color
+    @staticmethod
+    def combine_masks_color(pos_mask: np.ndarray, neg_mask: np.ndarray) -> np.ndarray:
+        """
+        Створює кольорову маску для двох бінарних масок:
+        зелений — позитивні зміни, червоний — негативні.
+        """
+        h, w = pos_mask.shape
+        color_mask = np.zeros((h, w, 3), dtype=np.uint8)
+        color_mask[pos_mask.astype(bool)] = [0, 255, 0]   # зелений
+        color_mask[neg_mask.astype(bool)] = [255, 0, 0]   # червоний
+        return color_mask
+
+
+    # MARK: filter_thin
+    @staticmethod
+    def filter_thin(mask, thickness=3):
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (thickness, thickness))
+        opened = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_OPEN, kernel)
+        return opened.astype(bool)
+
+
+    # MARK: filter_small_mask
+    @staticmethod
+    def compare_binary_images(img1: np.ndarray, img2: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+
+        # Перетворення у бінарний формат (0/1)
+        bin1 = (ImageUtils.binarize(img1) > 0).astype(np.uint8)
+        bin2 = (ImageUtils.binarize(img2) > 0).astype(np.uint8)
+
+        # Визначаємо зміни
+        positive = (bin2 == 1) & (bin1 == 0)  # з'явилось
+        negative = (bin2 == 0) & (bin1 == 1)  # зникло
+
+        return positive.astype(np.uint8), negative.astype(np.uint8)
+    
+
+    # MARK: filter_thin_ignore_large
+    @staticmethod
+    def filter_thin_ignore_large(mask, thickness=3, min_area=100):
+        """
+        Видаляє тонкі елементи лише у малих зв'язаних компонентах.
+        Великі компоненти залишаються без змін.
+        """
+        labeled, num = label(mask > 0)
+        result = np.zeros_like(mask)
+        for i in range(1, num + 1):
+            component = (labeled == i)
+            area = np.sum(component)
+            if area < min_area:
+                filtered = ImageUtils.filter_thin(component.astype(np.uint8) * 255, thickness)
+                result[filtered > 0] = 255
+            else:
+                result[component] = 255
+        return result.astype(np.uint8)
+    
+
+    # MARK: process_pcb_skeleton
+    @staticmethod
+    def process_pcb_skeleton(img: np.ndarray, invert=False) -> dict:
+
+        # Бінаризація (об'єкти чорні, фон білий)
+        binary = ImageUtils.binarize(img)
+        if invert:
+            binary = ImageUtils.invert_binary(binary)
+
+        # Перетворення у формат Boolean для скелетизації
+        binary_bool = binary > 0
+
+        # Скелетизація (scikit-image style)
+        skeleton = sk_skeletonize(binary_bool)
+
+        # Перетворюємо назад у uint8 (0 та 255)
+        skeleton_img = (skeleton * 255).astype(np.uint8)
+
+        # Детекція точок (endpoints, branchpoints)
+        kernel = np.array([[1, 1, 1],
+                        [1, 0, 1],
+                        [1, 1, 1]])
+        neighbors = convolve2d(skeleton_img // 255, kernel, mode='same')
+        neighbors = neighbors * (skeleton_img // 255)
+
+        endpoints = (neighbors == 1)
+        branches = (neighbors > 2)
+
+        # Кольорове зображення для візуалізації
+        result_rgb = cv2.cvtColor(skeleton_img, cv2.COLOR_GRAY2RGB)
+        y_end, x_end = np.where(endpoints)
+        for y, x in zip(y_end, x_end):
+            cv2.circle(result_rgb, (x, y), 3, (255, 0, 0), -1) # Red for endpoints
+        y_br, x_br = np.where(branches)
+        for y, x in zip(y_br, x_br):
+            cv2.circle(result_rgb, (x, y), 3, (0, 0, 255), -1) # Blue for branches
+
+        return {
+            'binary': binary,
+            'skeleton': skeleton,
+            'endpoints': endpoints,
+            'branches': branches,
+            'result_rgb': result_rgb
+        }
+
+
+
+
+
