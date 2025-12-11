@@ -13,16 +13,33 @@ class ImageUtils:
     # MARK: binarize
     @staticmethod
     def binarize(img: np.ndarray) -> np.ndarray:
+
+        # Якщо вже бінарна маска
+        unique = np.unique(img)
+        if np.array_equal(unique, [0, 1]):
+            # print("Image is already binary (0/1).")
+            return img.astype(np.uint8)
+        
+        # Якщо бінарна маска 0/255 то повертаємо 0/1
+        if np.array_equal(unique, [0, 255]):
+            # print("Image is binary (0/255). Converting to 0/1.")
+            return (img == 255).astype(np.uint8)
+        
+        # Якщо кольорове або не-бінарне
         if len(img.shape) == 3:
+            # print("Converting color image to grayscale for binarization.")
             img = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
         _, binary = cv2.threshold(img, 127, 255, cv2.THRESH_BINARY)
-        return binary
+        return (binary > 0).astype(np.uint8)
 
 
     # MARK: invert_binary
     @staticmethod
     def invert_binary(binary_img: np.ndarray) -> np.ndarray:
-        return 255 - binary_img
+        """
+        Інвертує бінарну маску 0-1.
+        """
+        return 1 - binary_img
     
 
     # MARK: mask_to_vis
@@ -57,13 +74,13 @@ class ImageUtils:
         return opened.astype(bool)
 
 
-    # MARK: filter_small_mask
+    # MARK: compare_binary_images
     @staticmethod
     def compare_binary_images(img1: np.ndarray, img2: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
         # Перетворення у бінарний формат (0/1)
-        bin1 = (ImageUtils.binarize(img1) > 0).astype(np.uint8)
-        bin2 = (ImageUtils.binarize(img2) > 0).astype(np.uint8)
+        bin1 = ImageUtils.binarize(img1).astype(np.uint8)
+        bin2 = ImageUtils.binarize(img2).astype(np.uint8)
 
         # Визначаємо зміни
         positive = (bin2 == 1) & (bin1 == 0)  # з'явилось
@@ -89,7 +106,8 @@ class ImageUtils:
                 result[filtered > 0] = 255
             else:
                 result[component] = 255
-        return result.astype(np.uint8)
+
+        return (result > 0).astype(np.uint8)
     
 
     # MARK: process_pcb_skeleton
