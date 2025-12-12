@@ -6,7 +6,7 @@ import glob
 # Шлях до папки з даними (DeepPCB зазвичай має структуру group/номер/...)
 # Вкажіть тут корінь папки, де лежать subfolders (наприклад PCBData)
 ROOT_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData"
-MASKS_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData\masks"
+MASKS_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData\masks_2"
 
 def generate_masks():
     # Шукаємо всі текстові файли з анотаціями
@@ -40,7 +40,10 @@ def generate_masks():
         group_name = os.path.basename(group_path)
         save_folder = os.path.join(MASKS_DIR, group_name)
         os.makedirs(save_folder, exist_ok=True)
-        save_mask_path = os.path.join(save_folder, f"{base_name}_mask.jpg")
+
+        # save_mask_path = os.path.join(save_folder, f"{base_name}_mask.jpg")
+        # ЗМІНА 1: Зберігаємо як .png, щоб не втратити точні значення пікселів (класів)
+        save_mask_path = os.path.join(save_folder, f"{base_name}_mask.png")
 
         # Перевірка чи існують картинки
         if not os.path.exists(test_path) or not os.path.exists(temp_path):
@@ -65,26 +68,50 @@ def generate_masks():
         with open(txt_path, 'r') as f:
             lines = f.readlines()
             for line in lines:
-                # Формат DeepPCB: x_min y_min x_max y_max type
-                parts = list(map(int, line.strip().split()[:4])) 
-                if len(parts) < 4: continue
+                # # Формат DeepPCB: x_min y_min x_max y_max type
+                # parts = list(map(int, line.strip().split()[:4])) 
+                # if len(parts) < 4: continue
                 
-                x1, y1, x2, y2 = parts
+                # x1, y1, x2, y2 = parts
+                
+                # # Захист від виходу за межі картинки
+                # x1 = max(0, x1); y1 = max(0, y1)
+                # x2 = min(test_img.shape[1], x2); y2 = min(test_img.shape[0], y2)
+
+                # # ТРЮК: Копіюємо різницю ТІЛЬКИ в зону квадрата
+                # # Ми беремо 'diff_thresh' (де форма дефекту) і вставляємо у пусту 'final_mask'
+                # # Але тільки в межах [y1:y2, x1:x2]
+                # final_mask[y1:y2, x1:x2] = diff_thresh[y1:y2, x1:x2]
+                
+                # # ОПЦІЯ: Якщо різниця надто мала (наприклад, освітлення ідеальне, 
+                # # а дефект не виділився), можна просто замалювати квадрат білим.
+                # # Але для сегментації краще спробувати витягнути форму.
+                # # Якщо хочете просто квадрати - розкоментуйте рядок нижче:
+                # # cv2.rectangle(final_mask, (x1, y1), (x2, y2), 255, -1)
+
+
+
+                # ЗМІНА 2: Читаємо 5-й елемент (type)
+                # Формат DeepPCB: x_min y_min x_max y_max type
+                parts = list(map(int, line.strip().split())) 
+                if len(parts) < 5: continue # Пропускаємо, якщо немає типу
+                
+                x1, y1, x2, y2, defect_type = parts[:5]
                 
                 # Захист від виходу за межі картинки
                 x1 = max(0, x1); y1 = max(0, y1)
                 x2 = min(test_img.shape[1], x2); y2 = min(test_img.shape[0], y2)
 
                 # ТРЮК: Копіюємо різницю ТІЛЬКИ в зону квадрата
-                # Ми беремо 'diff_thresh' (де форма дефекту) і вставляємо у пусту 'final_mask'
-                # Але тільки в межах [y1:y2, x1:x2]
-                final_mask[y1:y2, x1:x2] = diff_thresh[y1:y2, x1:x2]
+                # Але тепер присвоюємо значення defect_type (1-6) замість 255
                 
-                # ОПЦІЯ: Якщо різниця надто мала (наприклад, освітлення ідеальне, 
-                # а дефект не виділився), можна просто замалювати квадрат білим.
-                # Але для сегментації краще спробувати витягнути форму.
-                # Якщо хочете просто квадрати - розкоментуйте рядок нижче:
-                # cv2.rectangle(final_mask, (x1, y1), (x2, y2), 255, -1)
+                roi_diff = diff_thresh[y1:y2, x1:x2]
+                roi_mask = final_mask[y1:y2, x1:x2]
+                
+                # Там де в різниці є білі пікселі (>0), ставимо номер класу
+                roi_mask[roi_diff > 0] = defect_type
+                
+                final_mask[y1:y2, x1:x2] = roi_mask
 
         # 4. Збереження результату
         cv2.imwrite(save_mask_path, final_mask)

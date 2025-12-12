@@ -78,7 +78,7 @@ def load_model(model_path):
         encoder_name="resnet18",
         encoder_weights=None,
         in_channels=6,
-        classes=1,
+        classes=7, # ЗМІНА: 7 класів
         activation=None
     )
     model.load_state_dict(torch.load(model_path, map_location=DEVICE))
@@ -322,16 +322,45 @@ if img1_file and img2_file:
             start_time = time.time()
             with torch.no_grad():
                 output = model(input_tensor)
-                pred_mask = torch.sigmoid(output).cpu().squeeze().numpy()
+                # ЗМІНА: Отримуємо клас з найбільшою ймовірністю (Argmax)
+                # output shape: (1, 7, H, W) -> (H, W)
+                pred_mask = torch.argmax(output, dim=1).cpu().squeeze().numpy()
 
             st.write(f"Inference time: `{time.time() - start_time:.4f} s`")
 
-            # 3. Visualization
+            # 3. Visualization (Color map)
+            # Створимо кольорову карту для відображення
+            # 0: Black, 1: Red, 2: Green, 3: Blue, 4: Yellow, 5: Cyan, 6: Magenta
+            colors = np.array([
+                [0, 0, 0],       # 0: Background
+                [255, 0, 0],     # 1: Open
+                [0, 255, 0],     # 2: Short
+                [0, 0, 255],     # 3: Mouse bite
+                [255, 255, 0],   # 4: Spur
+                [0, 255, 255],   # 5: Copper
+                [255, 0, 255]    # 6: Pin-hole
+            ], dtype=np.uint8)
+
+            # Перетворюємо індекси класів у RGB картинку
+            color_result = colors[pred_mask.astype(int)]
+
             col_res1, col_res2, col_res3, col_res4 = st.columns(4)
-            col_res1.image(pred_mask, 
-                           caption=f"Prediction Probability ({pred_mask.shape[1]}x{pred_mask.shape[0]})", 
+            col_res1.image(color_result, 
+                           caption=f"Predicted Defects (Multi-class)", 
                            clamp=True,
+                           channels='RGB'
                            )
+            
+            # Легенда
+            st.markdown("""
+            **Legend:**
+            - <span style='color:red'>■</span> Type 1 (Open)
+            - <span style='color:green'>■</span> Type 2 (Short)
+            - <span style='color:blue'>■</span> Type 3 (Mouse bite)
+            - <span style='color:yellow'>■</span> Type 4 (Spur)
+            - <span style='color:cyan'>■</span> Type 5 (Copper)
+            - <span style='color:magenta'>■</span> Type 6 (Pin-hole)
+            """, unsafe_allow_html=True)
 
         else:
             st.warning("Select a .pth model file in the sidebar to run inference.")
