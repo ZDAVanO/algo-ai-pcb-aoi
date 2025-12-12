@@ -2,6 +2,7 @@ import streamlit as st
 import torch
 import segmentation_models_pytorch as smp
 import os
+import glob
 
 import cv2
 import numpy as np
@@ -72,6 +73,86 @@ st.markdown("""
 )
 
 
+# MARK: Mask Gen Helpers
+# Default paths
+DEFAULT_ROOT_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData"
+DEFAULT_MASKS_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData\masks"
+
+def get_paths_from_txt(txt_path):
+    """
+    Reconstructs image paths based on the annotation file path.
+    """
+    folder_path = os.path.dirname(txt_path)
+    filename = os.path.basename(txt_path)
+    base_name = os.path.splitext(filename)[0].replace("_not", "") 
+    
+    group_path = os.path.dirname(folder_path)
+    img_folder_name = folder_path.split(os.sep)[-1].replace('_not', '')
+    img_folder = os.path.join(group_path, img_folder_name)
+
+    test_path = os.path.join(img_folder, f"{base_name}_test.jpg")
+    temp_path = os.path.join(img_folder, f"{base_name}_temp.jpg")
+    
+    return base_name, group_path, test_path, temp_path
+
+def generate_mask_for_file(txt_path):
+    """
+    Generates a mask for a single annotation file.
+    """
+    base_name, group_path, test_path, temp_path = get_paths_from_txt(txt_path)
+
+    if not os.path.exists(test_path) or not os.path.exists(temp_path):
+        return None, None, None, f"Images not found: {test_path}"
+
+    test_img = cv2.imread(test_path, cv2.IMREAD_GRAYSCALE)
+    temp_img = cv2.imread(temp_path, cv2.IMREAD_GRAYSCALE)
+
+    if test_img is None or temp_img is None:
+        return None, None, None, "Failed to load images via OpenCV"
+
+    diff = cv2.absdiff(test_img, temp_img)
+    _, diff_thresh = cv2.threshold(diff, 40, 255, cv2.THRESH_BINARY)
+
+    final_mask = np.zeros_like(diff_thresh)
+    
+    try:
+        with open(txt_path, 'r') as f:
+            lines = f.readlines()
+            for line in lines:
+                parts = list(map(int, line.strip().split())) 
+                if len(parts) < 5: continue 
+                
+                x1, y1, x2, y2, defect_type = parts[:5]
+                
+                x1 = max(0, x1); y1 = max(0, y1)
+                x2 = min(test_img.shape[1], x2); y2 = min(test_img.shape[0], y2)
+
+                roi_diff = diff_thresh[y1:y2, x1:x2]
+                roi_mask = final_mask[y1:y2, x1:x2]
+                
+                roi_mask[roi_diff > 0] = defect_type
+                final_mask[y1:y2, x1:x2] = roi_mask
+                
+    except Exception as e:
+        return None, None, None, f"Error parsing txt: {e}"
+
+    # # --- Додаємо фільтрацію маски через filter_thin ---
+    # # Для кожного класу окремо (ігноруємо фон 0)
+    # filtered_mask = np.zeros_like(final_mask)
+    # for defect_type in np.unique(final_mask):
+    #     if defect_type == 0:
+    #         continue
+    #     class_mask = (final_mask == defect_type).astype(np.uint8) * 255
+    #     filtered = iu.filter_thin(class_mask, thickness=2)
+    #     filtered_mask[filtered > 0] = defect_type
+
+    # return test_img, temp_img, filtered_mask, None
+
+    return test_img, temp_img, final_mask, None
+
+
+
+# MARK: load_model
 @st.cache_resource
 def load_model(model_path):
     model = smp.Unet(
@@ -87,6 +168,7 @@ def load_model(model_path):
     return model
 
 
+# MARK: filter_small_mask
 def filter_small_mask(mask, min_area=25):
     labeled, num = label(mask)
     filtered = np.zeros_like(mask)
@@ -167,35 +249,82 @@ def highlight_changes(img1, img2, threshold=100, min_area=5, thickness=3):
 
 
 with st.sidebar:
-    reload_button = st.button("Reload", 
+
+    col_sb_1, col_sb_2 = st.columns([1,1])
+    reload_button = col_sb_1.button("Reload", 
                                     help="Reload the app",
                                     width="stretch",
-                                    # type="primary"
+                                    type="primary"
                                     )
     
-    img1_file = st.file_uploader("Upload first image", type=["jpg", "jpeg", "png"])
-    img2_file = st.file_uploader("Upload second image", type=["jpg", "jpeg", "png"])
+    # Input Source Selection
+    input_source = col_sb_2.radio("Input Source", ["Upload", "Dataset"], index=0)
 
-    # Model selection
-    model_files = [f for f in os.listdir('.') if f.endswith('.pth')]
-    selected_model_file = st.selectbox("Select Model", ["None"] + model_files)
+    img1 = None
+    img2 = None
+    selected_txt_path = None
 
-    # Show image sizes below upload fields
-    if img1_file:
-        img1_tmp = Image.open(img1_file)
-        st.caption(f"Image 1 size: {img1_tmp.width} x {img1_tmp.height}")
-    if img2_file:
-        img2_tmp = Image.open(img2_file)
-        st.caption(f"Image 2 size: {img2_tmp.width} x {img2_tmp.height}")
+    if input_source == "Upload":
+        img1_file = st.file_uploader("Upload first image", type=["jpg", "jpeg", "png"])
+        img2_file = st.file_uploader("Upload second image", type=["jpg", "jpeg", "png"])
 
-tab1, tab2, tab3 = st.tabs(["Skeletonization", "Change Comparison", "Multichannel Input"])
+        if img1_file:
+            img1 = Image.open(img1_file)
+            st.caption(f"Image 1 size: {img1.width} x {img1.height}")
+        if img2_file:
+            img2 = Image.open(img2_file)
+            st.caption(f"Image 2 size: {img2.width} x {img2.height}")
 
-if img1_file and img2_file:
+    else: # Dataset
+        root_dir = st.text_area("Data Root Directory", DEFAULT_ROOT_DIR)
+        if st.button("🔍 Scan for Files"):
+            with st.spinner("Scanning..."):
+                search_pattern = os.path.join(root_dir, "*", "*", "*.txt")
+                files = glob.glob(search_pattern)
+                # Фільтруємо лише ті, для яких існують обидва зображення
+                valid_files = []
+                for f in files:
+                    _, _, test_path, temp_path = get_paths_from_txt(f)
+                    if os.path.exists(test_path) and os.path.exists(temp_path):
+                        valid_files.append(f)
+                st.session_state['all_files'] = valid_files
+                st.session_state['all_files_total'] = len(valid_files)
+                st.success(f"Found {len(valid_files)} valid annotation files with both images.")
+        
+        if 'all_files' in st.session_state and st.session_state['all_files']:
+            files = st.session_state['all_files']
+            file_options = {f"{os.path.basename(os.path.dirname(os.path.dirname(f)))}/{os.path.basename(f)}": f for f in files}
+            
+            selected_keys = st.multiselect("Select Sample", options=list(file_options.keys()))
+            if selected_keys:
+                # Show preview for each selected sample
+                for selected_key in selected_keys:
+                    selected_txt_path = file_options[selected_key]
+                    base_name, group_path, test_path, temp_path = get_paths_from_txt(selected_txt_path)
+                    
+                    # Перевірка тут вже не потрібна, бо всі файли валідні
+                    with st.expander(f"Images for {base_name}"):
+                        st.caption(f"Loaded: {base_name}")
+                        img1 = Image.open(test_path)
+                        img2 = Image.open(temp_path)
+                        st.image([img1, img2], caption=[f"Test: {base_name}", f"Template: {base_name}"])
+        else:
+            st.info("No valid files found. Please adjust the directory or add annotation files with corresponding images.")
 
-    img1 = Image.open(img1_file)
-    img2 = Image.open(img2_file)
-    img1_np = np.array(img1)
-    img2_np = np.array(img2)
+    with st.expander("Legend", expanded=True):
+        st.markdown(cfg.get_legend_markdown(), unsafe_allow_html=True)
+
+
+    
+
+tab1, tab2, tab3, tab4 = st.tabs(["Skeletonization", "Change Comparison", "Multichannel Input", "Mask Generator"])
+
+if img1 and img2:
+
+    # img1 = Image.open(img1_file)
+    # img2 = Image.open(img2_file)
+    img1_np = np.array(img1.convert("RGB"))
+    img2_np = np.array(img2.convert("RGB"))
 
     binary1 = iu.binarize(img1_np)
     binary2 = iu.binarize(img2_np)
@@ -203,9 +332,11 @@ if img1_file and img2_file:
 
 
     with tab1:
-        
+        # Вимірюємо час скелетизації для обох зображень
+        start_time_skel = time.time()
         processed1 = iu.process_pcb_skeleton(img1_np, invert=True)
         processed2 = iu.process_pcb_skeleton(img2_np, invert=True)
+        elapsed_time_skel = time.time() - start_time_skel
 
         m_col1, m_col2, m_col3 = st.columns(3)
         m_col1.image(iu.mask_to_vis(processed1['binary']), caption="Binary Image 1", channels="GRAY")
@@ -216,43 +347,44 @@ if img1_file and img2_file:
         m_col2.image(processed2['skeleton'].astype(np.uint8) * 255, caption="Skeleton Image 2", channels="GRAY")
         m_col2.image(processed2['result_rgb'], caption="Result Image 2", channels="RGB")
 
-
-
-
-
-
-
+        # Вивід часу скелетизації
+        st.info(f"Скелетизація виконана за {elapsed_time_skel:.3f} сек.")
 
     with tab2:
-
+        col_con_1, col_con_2, col_con_3 = st.columns(3)
         # Add numeric inputs for thickness and min_area
-        thickness = st.number_input("Thickness", min_value=1, max_value=20, value=3, step=1, key="thickness_tab2")
-        min_area = st.number_input("Min Area", min_value=1, max_value=500, value=100, step=1, key="min_area_tab2")
+        thickness = col_con_1.number_input("Thickness", min_value=1, max_value=20, value=3, step=1, key="thickness_tab2")
+        min_area = col_con_2.number_input("Min Area", min_value=1, max_value=500, value=100, step=1, key="min_area_tab2")
 
         m_col1, m_col2, m_col3 = st.columns(3)
 
         m_col1.image(img1_np, caption="Image 1", channels="RGB")
         m_col2.image(img2_np, caption="Image 2", channels="RGB")
 
-        # Comparison and visualization of changes
-        pos, neg = iu.compare_binary_images(img1_np, img2_np)
-        pos_vis = (pos * 255).astype(np.uint8)
-        neg_vis = (neg * 255).astype(np.uint8)
+        if col_con_3.button("Compare Changes"):
 
-        pos_vis = iu.filter_thin_ignore_large(pos_vis, thickness=int(thickness), min_area=int(1000))
-        # neg_vis = iu.filter_thin(neg_vis, thickness=3).astype(np.uint8) * 255
-        neg_vis = iu.filter_thin_ignore_large(neg_vis, thickness=int(thickness), min_area=int(1000))
+            # Вимірюємо час порівняння змін
+            start_time_cmp = time.time()
+            pos, neg = iu.compare_binary_images(img1_np, img2_np)
+            pos_vis = (pos * 255).astype(np.uint8)
+            neg_vis = (neg * 255).astype(np.uint8)
 
-        pos_vis = iu.mask_to_vis(pos_vis)
-        neg_vis = iu.mask_to_vis(neg_vis)
+            pos_vis = iu.filter_thin_ignore_large(pos_vis, thickness=int(thickness), min_area=int(min_area))
+            # neg_vis = iu.filter_thin(neg_vis, thickness=3).astype(np.uint8) * 255
+            neg_vis = iu.filter_thin_ignore_large(neg_vis, thickness=int(thickness), min_area=int(min_area))
 
-        # m_col3.image(pos_vis, caption="pos_vis", channels="RGB")
-        # m_col3.image(neg_vis, caption="neg_vis", channels="RGB")
-        
-        combined_mask = iu.combine_masks_color(pos_vis, neg_vis)
-        m_col3.image(combined_mask, caption="Changes (color)", channels="RGB")
+            pos_vis = iu.mask_to_vis(pos_vis)
+            neg_vis = iu.mask_to_vis(neg_vis)
 
+            # m_col3.image(pos_vis, caption="pos_vis", channels="RGB")
+            # m_col3.image(neg_vis, caption="neg_vis", channels="RGB")
+            
+            combined_mask = iu.combine_masks_color(pos_vis, neg_vis)
+            elapsed_time_cmp = time.time() - start_time_cmp
+            m_col3.image(combined_mask, caption="Changes (color)", channels="RGB")
 
+            # Вивід часу порівняння змін
+            st.info(f"Change Comparison виконано за {elapsed_time_cmp:.3f} сек.")
 
 
 
@@ -260,16 +392,19 @@ if img1_file and img2_file:
 
         cols_per_row = 4
 
-        col_in1, col_in2, col_in3, col_in4 = st.columns(4)
-        col_in1.image(img1_np, caption="Input 1 (Test)")
-        col_in2.image(img2_np, caption="Input 2 (Ref)")
+        main_col_in1, main_col_in2 = st.columns(2)
+
+        with main_col_in1:
+            col_in1, col_in2= st.columns(2)
+            col_in1.image(img1_np, caption="Input 1 (Test)")
+            col_in2.image(img2_np, caption="Input 2 (Ref)")
         
 
         # Measure execution time
         start_time = time.time()
         multichannel_data = prepare_multichannel_input(img1_np, img2_np, size=cfg.IMAGE_SIZE)
         elapsed_time = time.time() - start_time
-        col_in3.write(f"prepare_multichannel_input - `{elapsed_time:.3f} sec`")
+        main_col_in2.write(f"prepare_multichannel_input - `{elapsed_time:.3f} sec`")
 
         # Check if channels are binary
         binary_check_failed = False
@@ -278,38 +413,44 @@ if img1_file and img2_file:
             unique_vals = np.unique(channel)
             if not np.all(np.isin(unique_vals, [0, 1])):
                 binary_check_failed = True
-                st.error(f"Channel {ch_idx} is not binary! Unique values: {unique_vals}")
+                main_col_in2.error(f"Channel {ch_idx} is not binary! Unique values: {unique_vals}")
         if not binary_check_failed:
-            st.success("All channels are binary masks (only 0 and 1 values).")
+            main_col_in2.success("All channels are binary masks (only 0 and 1 values).")
 
         # Move channels to first dimension for easier iteration: (Channels, H, W)
         channels_data = np.transpose(multichannel_data, (2, 0, 1))
         
-        col_in3.write(f"Output Shape: `{channels_data.shape}` (Channels, Height, Width)")
+        main_col_in2.write(f"Output Shape: `{channels_data.shape}` (Channels, Height, Width)")
         
         num_channels = channels_data.shape[0]
         
         
-        # Dynamically create rows
-        for i in range(0, num_channels, cols_per_row):
-            cols = st.columns(cols_per_row)
-            for j in range(cols_per_row):
-                idx = i + j
-                if idx < num_channels:
-                    # Channel data (0..1) -> (0..255)
-                    # ch_img = (channels_data[idx] * 255).astype(np.uint8)
-                    # ch_img = iu.mask_to_vis(channels_data[idx])
-                    ch_img = channels_data[idx]
-                    cols[j].image(ch_img, 
-                                  caption=f"Channel {idx}", 
-                                  clamp=True, 
-                                  channels='GRAY', 
-                                  width="stretch")
+        # with st.expander(f"Input Channels Visualization `prepare_multichannel_input - {elapsed_time:.3f} sec`"):
+        with st.expander(f"Input Channels Visualization"):
+            # Dynamically create rows
+            for i in range(0, num_channels, cols_per_row):
+                cols = st.columns(cols_per_row)
+                for j in range(cols_per_row):
+                    idx = i + j
+                    if idx < num_channels:
+                        # Channel data (0..1) -> (0..255)
+                        # ch_img = (channels_data[idx] * 255).astype(np.uint8)
+                        # ch_img = iu.mask_to_vis(channels_data[idx])
+                        ch_img = channels_data[idx]
+                        cols[j].image(ch_img, 
+                                      caption=f"Channel {idx}", 
+                                      clamp=True, 
+                                      channels='GRAY', 
+                                      width="stretch")
 
+        col_model_1, col_model_2 = st.columns(2)
 
+        # Model selection
+        model_files = [f for f in os.listdir('.') if f.endswith('.pth')]
+        selected_model_file = col_model_1.selectbox("Select Model", ["None"] + model_files)
 
         if selected_model_file != "None":
-            st.subheader(f"Inference with {selected_model_file}")
+            # st.subheader(f"Inference with {selected_model_file}")
 
             # 2. Inference
             image_tensor = torch.from_numpy(multichannel_data).float().permute(2, 0, 1)
@@ -317,7 +458,7 @@ if img1_file and img2_file:
 
             load_start_time = time.time()
             model = load_model(selected_model_file)
-            st.write(f"Model loaded in `{time.time() - load_start_time:.4f} s`")
+            col_model_2.write(f"Model loaded in `{time.time() - load_start_time:.4f} s`")
 
             start_time = time.time()
             with torch.no_grad():
@@ -326,20 +467,11 @@ if img1_file and img2_file:
                 # output shape: (1, 7, H, W) -> (H, W)
                 pred_mask = torch.argmax(output, dim=1).cpu().squeeze().numpy()
 
-            st.write(f"Inference time: `{time.time() - start_time:.4f} s`")
+            col_model_2.write(f"Inference time: `{time.time() - start_time:.4f} s`")
 
             # 3. Visualization (Color map)
             # Створимо кольорову карту для відображення
-            # 0: Black, 1: Red, 2: Green, 3: Blue, 4: Yellow, 5: Cyan, 6: Magenta
-            colors = np.array([
-                [0, 0, 0],       # 0: Background
-                [255, 0, 0],     # 1: Open
-                [0, 255, 0],     # 2: Short
-                [0, 0, 255],     # 3: Mouse bite
-                [255, 255, 0],   # 4: Spur
-                [0, 255, 255],   # 5: Copper
-                [255, 0, 255]    # 6: Pin-hole
-            ], dtype=np.uint8)
+            colors = cfg.get_color_palette()
 
             # Перетворюємо індекси класів у RGB картинку
             color_result = colors[pred_mask.astype(int)]
@@ -352,18 +484,59 @@ if img1_file and img2_file:
                            )
             
             # Легенда
-            st.markdown("""
-            **Legend:**
-            - <span style='color:red'>■</span> Type 1 (Open)
-            - <span style='color:green'>■</span> Type 2 (Short)
-            - <span style='color:blue'>■</span> Type 3 (Mouse bite)
-            - <span style='color:yellow'>■</span> Type 4 (Spur)
-            - <span style='color:cyan'>■</span> Type 5 (Copper)
-            - <span style='color:magenta'>■</span> Type 6 (Pin-hole)
-            """, unsafe_allow_html=True)
+            col_res2.markdown(cfg.get_legend_markdown(), unsafe_allow_html=True)
 
         else:
             st.warning("Select a .pth model file in the sidebar to run inference.")
+
+with tab4:
+
+    # Bulk Generation controls: always show in Dataset mode
+    if input_source == "Dataset":
+        output_dir = st.text_input("Output Directory", DEFAULT_MASKS_DIR)
+        if 'all_files' in st.session_state and st.session_state['all_files']:
+            files = st.session_state['all_files']
+            valid_count = len(files)
+            if st.button(f"💾 Generate & Save ALL {valid_count} Masks"):
+                progress_bar = st.progress(0)
+                status_text = st.empty()
+                saved_count = 0
+                total_files = valid_count
+                for idx, txt_path in enumerate(files):
+                    base_name, group_path, _, _ = get_paths_from_txt(txt_path)
+                    _, _, mask, error = generate_mask_for_file(txt_path)
+                    if mask is not None:
+                        group_name = os.path.basename(group_path)
+                        save_folder = os.path.join(output_dir, group_name)
+                        os.makedirs(save_folder, exist_ok=True)
+                        save_path = os.path.join(save_folder, f"{base_name}_mask.png")
+                        cv2.imwrite(save_path, mask)
+                        saved_count += 1
+                    progress_bar.progress((idx + 1) / total_files)
+                    if idx % 5 == 0:
+                        status_text.text(f"Processing {idx + 1}/{total_files}...")
+                status_text.success(f"✅ Successfully saved {saved_count} masks to {output_dir}")
+
+    # Preview for selected samples (if any)
+    if input_source == "Dataset" and 'selected_keys' in locals() and selected_keys:
+        for selected_key in selected_keys:
+            selected_txt_path = file_options[selected_key]
+            st.write(f"Preview for selected sample: {selected_key}")
+            test_img_g, temp_img_g, mask_g, error_g = generate_mask_for_file(selected_txt_path)
+            if error_g:
+                st.error(error_g)
+            else:
+                colors = cfg.get_color_palette()
+                vis_mask = colors[mask_g.astype(int)]
+                c1, c2, c3, c4 = st.columns(4)
+                c1.image(test_img_g, caption="Test Image", )
+                c2.image(temp_img_g, caption="Template Image", )
+                c3.image(vis_mask, caption="Generated Mask", )
+                test_img_rgb = cv2.cvtColor(test_img_g, cv2.COLOR_GRAY2RGB)
+                overlay = cv2.addWeighted(test_img_rgb, 0.2, vis_mask, 0.8, 0)
+                c4.image(overlay, caption="Overlay", )
+    elif input_source == "Dataset":
+        st.info("Please select a sample to preview masks.")
 
 
 
