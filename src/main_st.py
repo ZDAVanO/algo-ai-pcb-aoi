@@ -1,19 +1,19 @@
-import streamlit as st
-import torch
-import segmentation_models_pytorch as smp
 import os
 import glob
+import time
+import subprocess
+import shutil
 
 import cv2
 import numpy as np
 from PIL import Image
-import time
+import torch
+import streamlit as st
+import segmentation_models_pytorch as smp
 
 from ImageUtils import ImageUtils as iu
 from input_prep import prepare_multichannel_input
-
-from scipy.ndimage import label
-
+from mask_generation import get_paths_from_txt, generate_mask_for_file
 import config as cfg
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -73,84 +73,10 @@ st.markdown("""
 )
 
 
-# MARK: Mask Gen Helpers
+
 # Default paths
 DEFAULT_ROOT_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData"
 DEFAULT_MASKS_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData\masks"
-
-def get_paths_from_txt(txt_path):
-    """
-    Reconstructs image paths based on the annotation file path.
-    """
-    folder_path = os.path.dirname(txt_path)
-    filename = os.path.basename(txt_path)
-    base_name = os.path.splitext(filename)[0].replace("_not", "") 
-    
-    group_path = os.path.dirname(folder_path)
-    img_folder_name = folder_path.split(os.sep)[-1].replace('_not', '')
-    img_folder = os.path.join(group_path, img_folder_name)
-
-    test_path = os.path.join(img_folder, f"{base_name}_test.jpg")
-    temp_path = os.path.join(img_folder, f"{base_name}_temp.jpg")
-    
-    return base_name, group_path, test_path, temp_path
-
-def generate_mask_for_file(txt_path):
-    """
-    Generates a mask for a single annotation file.
-    """
-    base_name, group_path, test_path, temp_path = get_paths_from_txt(txt_path)
-
-    if not os.path.exists(test_path) or not os.path.exists(temp_path):
-        return None, None, None, f"Images not found: {test_path}"
-
-    test_img = cv2.imread(test_path, cv2.IMREAD_GRAYSCALE)
-    temp_img = cv2.imread(temp_path, cv2.IMREAD_GRAYSCALE)
-
-    if test_img is None or temp_img is None:
-        return None, None, None, "Failed to load images via OpenCV"
-
-    diff = cv2.absdiff(test_img, temp_img)
-    _, diff_thresh = cv2.threshold(diff, 40, 255, cv2.THRESH_BINARY)
-
-    final_mask = np.zeros_like(diff_thresh)
-    
-    try:
-        with open(txt_path, 'r') as f:
-            lines = f.readlines()
-            for line in lines:
-                parts = list(map(int, line.strip().split())) 
-                if len(parts) < 5: continue 
-                
-                x1, y1, x2, y2, defect_type = parts[:5]
-                
-                x1 = max(0, x1); y1 = max(0, y1)
-                x2 = min(test_img.shape[1], x2); y2 = min(test_img.shape[0], y2)
-
-                roi_diff = diff_thresh[y1:y2, x1:x2]
-                roi_mask = final_mask[y1:y2, x1:x2]
-                
-                roi_mask[roi_diff > 0] = defect_type
-                final_mask[y1:y2, x1:x2] = roi_mask
-                
-    except Exception as e:
-        return None, None, None, f"Error parsing txt: {e}"
-
-    # # --- Додаємо фільтрацію маски через filter_thin ---
-    # # Для кожного класу окремо (ігноруємо фон 0)
-    # filtered_mask = np.zeros_like(final_mask)
-    # for defect_type in np.unique(final_mask):
-    #     if defect_type == 0:
-    #         continue
-    #     class_mask = (final_mask == defect_type).astype(np.uint8) * 255
-    #     filtered = iu.filter_thin(class_mask, thickness=2)
-    #     filtered_mask[filtered > 0] = defect_type
-
-    # return test_img, temp_img, filtered_mask, None
-
-    return test_img, temp_img, final_mask, None
-
-
 
 # MARK: load_model
 @st.cache_resource
@@ -168,86 +94,8 @@ def load_model(model_path):
     return model
 
 
-# MARK: filter_small_mask
-def filter_small_mask(mask, min_area=25):
-    labeled, num = label(mask)
-    filtered = np.zeros_like(mask)
-    for i in range(1, num + 1):
-        if np.sum(labeled == i) >= min_area:
-            filtered[labeled == i] = True
-    return filtered
 
-
-
-
-# MARK: highlight_changes
-def highlight_changes(img1, img2, threshold=100, min_area=5, thickness=3):
-    """
-    Compares two images and highlights changes.
-    :param img1: First image (np.ndarray or PIL.Image).
-    :param img2: Second image (np.ndarray or PIL.Image).
-    :param threshold: Sensitivity threshold (0-255). Lower = more noise, higher = only strong changes.
-    :return: Result as np.ndarray (RGB).
-    """
-    # Перетворення в масиви NumPy, якщо це PIL.Image
-    if isinstance(img1, Image.Image):
-        img1 = np.array(img1.convert("RGB"))
-    if isinstance(img2, Image.Image):
-        img2 = np.array(img2.convert("RGB"))
-
-    # Якщо зображення 2D (градації сірого), переводимо в RGB
-    if img1.ndim == 2:
-        img1 = cv2.cvtColor(img1, cv2.COLOR_GRAY2RGB)
-    if img2.ndim == 2:
-        img2 = cv2.cvtColor(img2, cv2.COLOR_GRAY2RGB)
-
-    # Перевірка розмірів. Якщо різні — підганяємо друге під перше
-    if img1.shape != img2.shape:
-        img2 = cv2.resize(img2, (img1.shape[1], img1.shape[0]))
-
-    arr1 = img1.astype(np.int16)
-    arr2 = img2.astype(np.int16)
-
-    diff = arr2 - arr1
-
-    # mean_diff для RGB, інакше просто diff для grayscale
-    if diff.ndim == 3:
-        mean_diff = np.mean(diff, axis=2)
-    else:
-        mean_diff = diff
-
-    result_base = cv2.cvtColor(img2.astype(np.uint8), cv2.COLOR_RGB2GRAY)
-    result_arr = cv2.cvtColor(result_base, cv2.COLOR_GRAY2RGB)
-
-    blue_mask = mean_diff > threshold
-    red_mask = mean_diff < -threshold
-
-    # Видаляємо тонкі лінії
-    # blue_mask = iu.filter_thin(blue_mask, thickness)
-    # red_mask = iu.filter_thin(red_mask, thickness)
-
-    blue_mask = filter_small_mask(blue_mask, min_area)
-    red_mask = filter_small_mask(red_mask, min_area)
-
-    result_arr[blue_mask] = [0, 255, 0]
-    result_arr[red_mask] = [255, 0, 0]
-    # other_mask = ~(blue_mask | red_mask)
-    # result_arr[other_mask] = [128, 128, 128]
-    return result_arr
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+# MARK: sidebar
 with st.sidebar:
 
     col_sb_1, col_sb_2 = st.columns([1,1])
@@ -331,6 +179,7 @@ if img1 and img2:
     # st.image(iu.mask_to_vis(binary1), caption="Binarized Image 1")
 
 
+    # MARK: Tab 1
     with tab1:
         # Вимірюємо час скелетизації для обох зображень
         start_time_skel = time.time()
@@ -350,6 +199,7 @@ if img1 and img2:
         # Вивід часу скелетизації
         st.info(f"Скелетизація виконана за {elapsed_time_skel:.3f} сек.")
 
+    # MARK: Tab 2
     with tab2:
         col_con_1, col_con_2, col_con_3 = st.columns(3)
         # Add numeric inputs for thickness and min_area
@@ -387,7 +237,7 @@ if img1 and img2:
             st.info(f"Change Comparison виконано за {elapsed_time_cmp:.3f} сек.")
 
 
-
+    # MARK: Tab 3
     with tab3:
 
         cols_per_row = 4
@@ -489,6 +339,7 @@ if img1 and img2:
         else:
             st.warning("Select a .pth model file in the sidebar to run inference.")
 
+# MARK: Tab 4
 with tab4:
 
     # Bulk Generation controls: always show in Dataset mode
@@ -503,8 +354,13 @@ with tab4:
                 saved_count = 0
                 total_files = valid_count
                 for idx, txt_path in enumerate(files):
-                    base_name, group_path, _, _ = get_paths_from_txt(txt_path)
-                    _, _, mask, error = generate_mask_for_file(txt_path)
+                    base_name, group_path, test_path, temp_path = get_paths_from_txt(txt_path)
+                    # --- Load images and annotation lines ---
+                    test_img = cv2.imread(test_path, cv2.IMREAD_GRAYSCALE)
+                    temp_img = cv2.imread(temp_path, cv2.IMREAD_GRAYSCALE)
+                    with open(txt_path, "r") as f:
+                        annotation_lines = f.readlines()
+                    mask, error = generate_mask_for_file(test_img, temp_img, annotation_lines)
                     if mask is not None:
                         group_name = os.path.basename(group_path)
                         save_folder = os.path.join(output_dir, group_name)
@@ -522,7 +378,13 @@ with tab4:
         for selected_key in selected_keys:
             selected_txt_path = file_options[selected_key]
             st.write(f"Preview for selected sample: {selected_key}")
-            test_img_g, temp_img_g, mask_g, error_g = generate_mask_for_file(selected_txt_path)
+            # --- Load images and annotation lines ---
+            base_name, group_path, test_path, temp_path = get_paths_from_txt(selected_txt_path)
+            test_img_g = cv2.imread(test_path, cv2.IMREAD_GRAYSCALE)
+            temp_img_g = cv2.imread(temp_path, cv2.IMREAD_GRAYSCALE)
+            with open(selected_txt_path, "r") as f:
+                annotation_lines = f.readlines()
+            mask_g, error_g = generate_mask_for_file(test_img_g, temp_img_g, annotation_lines)
             if error_g:
                 st.error(error_g)
             else:

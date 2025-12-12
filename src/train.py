@@ -28,8 +28,9 @@ class PCBDataset(Dataset):
     def __init__(self, root_dir):
         self.root_dir = root_dir
 
-        test_paths = sorted(glob.glob(os.path.join(root_dir, "**", "*_test.jpg"), recursive=True))
-        temp_paths = sorted(glob.glob(os.path.join(root_dir, "**", "*_temp.jpg"), recursive=True))
+        ext = cfg.DATASET_IMAGE_EXTENSION
+        test_paths = sorted(glob.glob(os.path.join(root_dir, "**", f"*_test.{ext}"), recursive=True))
+        temp_paths = sorted(glob.glob(os.path.join(root_dir, "**", f"*_temp.{ext}"), recursive=True))
         # ЗМІНА: Шукаємо .png маски (якщо ви перегенерували їх як png)
         mask_paths = sorted(glob.glob(os.path.join(root_dir, "**", "*_mask.png"), recursive=True))
         
@@ -38,8 +39,8 @@ class PCBDataset(Dataset):
         def get_base(path, suffix):
             return os.path.basename(path).replace(suffix, "")
 
-        test_dict = {get_base(p, "_test.jpg"): p for p in test_paths}
-        temp_dict = {get_base(p, "_temp.jpg"): p for p in temp_paths}
+        test_dict = {get_base(p, f"_test.{ext}"): p for p in test_paths}
+        temp_dict = {get_base(p, f"_temp.{ext}"): p for p in temp_paths}
         # Врахуйте зміну розширення тут
         mask_suffix = "_mask.png"
         mask_dict = {get_base(p, mask_suffix): p for p in mask_paths}
