@@ -13,7 +13,7 @@ import segmentation_models_pytorch as smp
 
 from ImageUtils import ImageUtils as iu
 from input_prep import prepare_multichannel_input
-from mask_generation import get_paths_from_txt, generate_mask_for_file
+from mask_generation import generate_mask_for_file, scan_dataset
 import config as cfg
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -84,7 +84,8 @@ def load_model(model_path):
     model = smp.Unet(
         encoder_name="resnet18",
         encoder_weights=None,
-        in_channels=6,
+        # in_channels=6,
+        in_channels=5,
         classes=7, # ЗМІНА: 7 класів
         activation=None
     )
@@ -98,15 +99,15 @@ def load_model(model_path):
 # MARK: sidebar
 with st.sidebar:
 
-    col_sb_1, col_sb_2 = st.columns([1,1])
-    reload_button = col_sb_1.button("Reload", 
+    # col_sb_1, col_sb_2 = st.columns([1,1])
+    reload_button = st.button("Reload", 
                                     help="Reload the app",
-                                    width="stretch",
+                                    # width="stretch",
                                     type="primary"
                                     )
     
     # Input Source Selection
-    input_source = col_sb_2.radio("Input Source", ["Upload", "Dataset"], index=0)
+    input_source = st.radio("Input Source", ["Upload", "Dataset"], index=0)
 
     img1 = None
     img2 = None
@@ -127,35 +128,40 @@ with st.sidebar:
         root_dir = st.text_area("Data Root Directory", DEFAULT_ROOT_DIR)
         if st.button("🔍 Scan for Files"):
             with st.spinner("Scanning..."):
-                search_pattern = os.path.join(root_dir, "*", "*", "*.txt")
-                files = glob.glob(search_pattern)
-                # Фільтруємо лише ті, для яких існують обидва зображення
-                valid_files = []
-                for f in files:
-                    _, _, test_path, temp_path = get_paths_from_txt(f)
-                    if os.path.exists(test_path) and os.path.exists(temp_path):
-                        valid_files.append(f)
-                st.session_state['all_files'] = valid_files
-                st.session_state['all_files_total'] = len(valid_files)
-                st.success(f"Found {len(valid_files)} valid annotation files with both images.")
+                valid_pairs = scan_dataset(root_dir, img_exts=[cfg.DATASET_IMAGE_EXTENSION])
+                st.session_state['dataset_pairs'] = valid_pairs
+                st.session_state['all_files_total'] = len(valid_pairs)
+                st.success(f"Found {len(valid_pairs)} valid annotation files with both images.")
         
-        if 'all_files' in st.session_state and st.session_state['all_files']:
-            files = st.session_state['all_files']
-            file_options = {f"{os.path.basename(os.path.dirname(os.path.dirname(f)))}/{os.path.basename(f)}": f for f in files}
+        if 'dataset_pairs' in st.session_state and st.session_state['dataset_pairs']:
+            pairs = st.session_state['dataset_pairs']
             
-            selected_keys = st.multiselect("Select Sample", options=list(file_options.keys()))
+            # Helper for display name
+            def get_pair_label(p):
+                parent = os.path.basename(os.path.dirname(p['txt_path']))
+                return f"{parent}/{p['id']}.txt"
+
+            pair_options = {get_pair_label(p): p for p in pairs}
+            
+            selected_keys = st.multiselect("Select Sample", options=list(pair_options.keys()))
             if selected_keys:
                 # Show preview for each selected sample
                 for selected_key in selected_keys:
-                    selected_txt_path = file_options[selected_key]
-                    base_name, group_path, test_path, temp_path = get_paths_from_txt(selected_txt_path)
+                    pair = pair_options[selected_key]
+                    base_name = pair['id']
+                    test_path = pair['test_path']
+                    temp_path = pair['temp_path']
                     
-                    # Перевірка тут вже не потрібна, бо всі файли валідні
                     with st.expander(f"Images for {base_name}"):
-                        st.caption(f"Loaded: {base_name}")
+                        # st.caption(f"Loaded: {base_name}")
                         img1 = Image.open(test_path)
                         img2 = Image.open(temp_path)
-                        st.image([img1, img2], caption=[f"Test: {base_name}", f"Template: {base_name}"])
+
+                        test_filename = os.path.basename(test_path)
+                        temp_filename = os.path.basename(temp_path)
+
+                        st.image([img1, img2], caption=[f"{test_filename}", f"{temp_filename}"])
+
         else:
             st.info("No valid files found. Please adjust the directory or add annotation files with corresponding images.")
 
@@ -345,16 +351,20 @@ with tab4:
     # Bulk Generation controls: always show in Dataset mode
     if input_source == "Dataset":
         output_dir = st.text_input("Output Directory", DEFAULT_MASKS_DIR)
-        if 'all_files' in st.session_state and st.session_state['all_files']:
-            files = st.session_state['all_files']
-            valid_count = len(files)
+        if 'dataset_pairs' in st.session_state and st.session_state['dataset_pairs']:
+            pairs = st.session_state['dataset_pairs']
+            valid_count = len(pairs)
             if st.button(f"💾 Generate & Save ALL {valid_count} Masks"):
                 progress_bar = st.progress(0)
                 status_text = st.empty()
                 saved_count = 0
                 total_files = valid_count
-                for idx, txt_path in enumerate(files):
-                    base_name, group_path, test_path, temp_path = get_paths_from_txt(txt_path)
+                for idx, pair in enumerate(pairs):
+                    txt_path = pair['txt_path']
+                    test_path = pair['test_path']
+                    temp_path = pair['temp_path']
+                    base_name = pair['id']
+
                     # --- Load images and annotation lines ---
                     test_img = cv2.imread(test_path, cv2.IMREAD_GRAYSCALE)
                     temp_img = cv2.imread(temp_path, cv2.IMREAD_GRAYSCALE)
@@ -362,8 +372,9 @@ with tab4:
                         annotation_lines = f.readlines()
                     mask, error = generate_mask_for_file(test_img, temp_img, annotation_lines)
                     if mask is not None:
-                        group_name = os.path.basename(group_path)
-                        save_folder = os.path.join(output_dir, group_name)
+                        # Determine group name from txt folder
+                        group_folder = os.path.basename(os.path.dirname(txt_path)).replace('_not', '')
+                        save_folder = os.path.join(output_dir, group_folder)
                         os.makedirs(save_folder, exist_ok=True)
                         save_path = os.path.join(save_folder, f"{base_name}_mask.png")
                         cv2.imwrite(save_path, mask)
@@ -376,13 +387,16 @@ with tab4:
     # Preview for selected samples (if any)
     if input_source == "Dataset" and 'selected_keys' in locals() and selected_keys:
         for selected_key in selected_keys:
-            selected_txt_path = file_options[selected_key]
+            pair = pair_options[selected_key]
             st.write(f"Preview for selected sample: {selected_key}")
             # --- Load images and annotation lines ---
-            base_name, group_path, test_path, temp_path = get_paths_from_txt(selected_txt_path)
+            test_path = pair['test_path']
+            temp_path = pair['temp_path']
+            txt_path = pair['txt_path']
+            
             test_img_g = cv2.imread(test_path, cv2.IMREAD_GRAYSCALE)
             temp_img_g = cv2.imread(temp_path, cv2.IMREAD_GRAYSCALE)
-            with open(selected_txt_path, "r") as f:
+            with open(txt_path, "r") as f:
                 annotation_lines = f.readlines()
             mask_g, error_g = generate_mask_for_file(test_img_g, temp_img_g, annotation_lines)
             if error_g:
@@ -391,8 +405,8 @@ with tab4:
                 colors = cfg.get_color_palette()
                 vis_mask = colors[mask_g.astype(int)]
                 c1, c2, c3, c4 = st.columns(4)
-                c1.image(test_img_g, caption="Test Image", )
-                c2.image(temp_img_g, caption="Template Image", )
+                c1.image(test_img_g, caption=f"Test Image {test_path}", )
+                c2.image(temp_img_g, caption=f"Template Image {temp_path}", )
                 c3.image(vis_mask, caption="Generated Mask", )
                 test_img_rgb = cv2.cvtColor(test_img_g, cv2.COLOR_GRAY2RGB)
                 overlay = cv2.addWeighted(test_img_rgb, 0.2, vis_mask, 0.8, 0)

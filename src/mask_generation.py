@@ -2,6 +2,7 @@ import os
 import cv2
 import numpy as np
 import config as cfg
+from ImageUtils import ImageUtils
 
 def get_paths_from_txt(txt_path):
     """
@@ -33,6 +34,58 @@ def get_paths_from_txt(txt_path):
     return base_name, group_path, test_path, temp_path
 
 
+def scan_dataset(root_dir, img_exts):
+    """
+    Scans the root directory for image pairs and corresponding annotation files.
+    Matches files by ID (filename without extension/suffix).
+    Returns a list of dicts: {'id': str, 'txt_path': str, 'test_path': str, 'temp_path': str}
+    """
+    # 1. Index all images
+    # key: id (e.g. "92000000") -> val: {'test': path, 'temp': path}
+    images_map = {}
+    
+    for root, dirs, files in os.walk(root_dir):
+        for file in files:
+            lower_file = file.lower()
+            if any(lower_file.endswith(f".{ext}") for ext in img_exts):
+                name_no_ext = os.path.splitext(file)[0]
+                
+                img_id = None
+                type_key = None
+                
+                if name_no_ext.endswith("_test"):
+                    img_id = name_no_ext[:-5]
+                    type_key = 'test'
+                elif name_no_ext.endswith("_temp"):
+                    img_id = name_no_ext[:-5]
+                    type_key = 'temp'
+                
+                if img_id:
+                    if img_id not in images_map:
+                        images_map[img_id] = {}
+                    images_map[img_id][type_key] = os.path.join(root, file)
+
+    # 2. Find txt files and match
+    valid_pairs = []
+    
+    for root, dirs, files in os.walk(root_dir):
+        for file in files:
+            if file.endswith(".txt"):
+                txt_id = os.path.splitext(file)[0]
+                
+                if txt_id in images_map:
+                    imgs = images_map[txt_id]
+                    if 'test' in imgs and 'temp' in imgs:
+                        valid_pairs.append({
+                            'id': txt_id,
+                            'txt_path': os.path.join(root, file),
+                            'test_path': imgs['test'],
+                            'temp_path': imgs['temp']
+                        })
+    
+    return valid_pairs
+
+
 def generate_mask_for_file(test_img, temp_img, annotation_lines):
     """
     Generates a mask for a single annotation, given two images and annotation lines.
@@ -50,8 +103,30 @@ def generate_mask_for_file(test_img, temp_img, annotation_lines):
     if test_img.shape != temp_img.shape:
         return None, "Input images must have the same shape"
 
-    diff = cv2.absdiff(test_img, temp_img)
-    _, diff_thresh = cv2.threshold(diff, 0, 255, cv2.THRESH_BINARY)
+    # Use ImageUtils to compare images (handles binarization internally)
+    # pos: appeared in test (relative to temp)
+    # neg: disappeared in test (relative to temp)
+    pos, neg = ImageUtils.compare_binary_images(temp_img, test_img)
+    
+    # Combine positive and negative differences into a single mask (0/255)
+    diff_thresh = ((pos | neg) * 255).astype(np.uint8)
+
+    # --- Post-processing pipeline ---
+    # List of functions to apply to the difference mask to remove noise
+    processing_steps = [
+        # 1. Morphological Opening (Simple, but might round edges)
+        # lambda m: ImageUtils.remove_noise_opening(m, kernel_size=3),
+        
+        # 2. Erosion with Reconstruction (Better shape preservation)
+        lambda m: ImageUtils.remove_noise_reconstruction(m, kernel_size=3, iterations=1),
+        
+        # 3. Geometry filtering (Removes thin lines/small dots specifically)
+        # lambda m: ImageUtils.remove_noise_geometry(m, min_area=20, min_width=1),
+    ]
+
+    for step in processing_steps:
+        diff_thresh = step(diff_thresh)
+    # --------------------------------
 
     final_mask = np.zeros_like(diff_thresh, dtype=np.uint8)
 

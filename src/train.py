@@ -6,7 +6,6 @@ import torch
 from torch.utils.data import Dataset, DataLoader
 import segmentation_models_pytorch as smp
 import datetime
-import matplotlib.pyplot as plt
 import random
 
 # from ImageUtils import ImageUtils as iu
@@ -18,7 +17,7 @@ import config as cfg
 # --- НАЛАШТУВАННЯ ---
 DATA_ROOT_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData"
 BATCH_SIZE = 4
-EPOCHS = 5
+EPOCHS = 6
 LR = 0.0001
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -57,6 +56,10 @@ class PCBDataset(Dataset):
                 temp_dict[k],
                 mask_dict[k]
             ))
+        
+
+        # self.samples = self.samples[:500]
+        # print(f"Dataset limited to {len(self.samples)} samples.")
 
         if len(self.samples) == 0:
             print(f"ERROR: No valid samples found in {root_dir}. Check the path!")
@@ -101,7 +104,7 @@ def train():
     if len(dataset) == 0:
         return
 
-    dataloader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True)
+    dataloader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True, num_workers=4)
 
     # Ініціалізація моделі
     # in_channels=6
@@ -109,7 +112,8 @@ def train():
     model = smp.Unet(
         encoder_name="resnet18",
         encoder_weights=None, 
-        in_channels=6,        
+        # in_channels=6,
+        in_channels=5,
         classes=7,            
         activation=None       
     )
@@ -149,40 +153,12 @@ def train():
 
     # Збереження з унікальним іменем та кількістю епох
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    model_path = f"poc_model_weights_{EPOCHS}ep_{timestamp}.pth"
+    img_size_str = f"{cfg.IMAGE_SIZE[0]}x{cfg.IMAGE_SIZE[1]}"
+    model_path = f"poc_model_weights_{EPOCHS}ep_{img_size_str}_{timestamp}.pth"
     torch.save(model.state_dict(), model_path)
     print(f"Model saved to {model_path}")
 
 
-def show_random_samples(dataset, num_samples=5):
-    indices = random.sample(range(len(dataset)), min(num_samples, len(dataset)))
-    fig, axs = plt.subplots(len(indices), 3, figsize=(10, 3 * len(indices)))
-    if len(indices) == 1:
-        axs = [axs]
-    for row, idx in enumerate(indices):
-        image_tensor, mask_tensor = dataset[idx]
-        # image_tensor: (6, H, W)
-        # mask_tensor: (1, H, W)
-        # Відображаємо test (0), ref (1), mask
-        test_img = image_tensor[0].cpu().numpy()
-        ref_img = image_tensor[1].cpu().numpy()
-        mask_img = mask_tensor[0].cpu().numpy()
-        axs[row][0].imshow(test_img, cmap='gray')
-        axs[row][0].set_title(f"Test [{idx}] (idx={idx})")
-        axs[row][1].imshow(ref_img, cmap='gray')
-        axs[row][1].set_title(f"Reference (idx={idx})")
-        axs[row][2].imshow(mask_img, cmap='gray')
-        axs[row][2].set_title(f"Mask (idx={idx})")
-        for ax in axs[row]:
-            ax.axis('off')
-    plt.tight_layout()
-    plt.show()
-
-
 # MARK: MAIN
 if __name__ == "__main__":
-
-    # dataset = PCBDataset(root_dir=DATA_ROOT_DIR)
-    # show_random_samples(dataset, num_samples=4)
-
     train()
