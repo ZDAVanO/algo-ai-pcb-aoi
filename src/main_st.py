@@ -77,6 +77,7 @@ st.markdown("""
 # Default paths
 DEFAULT_ROOT_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData"
 DEFAULT_MASKS_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData\masks"
+CHECKPOINTS_DIR = "checkpoints"
 
 # MARK: load_model
 @st.cache_resource
@@ -89,7 +90,27 @@ def load_model(model_path):
         classes=7, # ЗМІНА: 7 класів
         activation=None
     )
-    model.load_state_dict(torch.load(model_path, map_location=DEVICE))
+    
+    # Логіка завантаження ваг залежно від формату
+    if model_path.endswith(".ckpt"):
+        # Завантаження чекпоінту Lightning
+        checkpoint = torch.load(model_path, map_location=DEVICE)
+        state_dict = checkpoint["state_dict"]
+        
+        # LightningModule додає префікс "model." до ключів, якщо модель збережена як self.model
+        # Видаляємо цей префікс, щоб завантажити в чистий smp.Unet
+        new_state_dict = {}
+        for k, v in state_dict.items():
+            if k.startswith("model."):
+                new_state_dict[k.replace("model.", "", 1)] = v
+            else:
+                new_state_dict[k] = v
+        
+        model.load_state_dict(new_state_dict)
+    else:
+        # Стандартне завантаження .pth
+        model.load_state_dict(torch.load(model_path, map_location=DEVICE))
+
     model.to(DEVICE)
     model.eval()
     return model
@@ -302,7 +323,17 @@ if img1 and img2:
         col_model_1, col_model_2 = st.columns(2)
 
         # Model selection
-        model_files = [f for f in os.listdir('.') if f.endswith('.pth')]
+        model_files = []
+        
+        # 1. Старі .pth файли в поточній папці
+        if os.path.exists('.'):
+            model_files.extend([f for f in os.listdir('.') if f.endswith('.pth')])
+            
+        # 2. Нові .ckpt файли в папці checkpoints
+        if os.path.exists(CHECKPOINTS_DIR):
+            ckpt_files = [os.path.join(CHECKPOINTS_DIR, f) for f in os.listdir(CHECKPOINTS_DIR) if f.endswith('.ckpt')]
+            model_files.extend(ckpt_files)
+
         selected_model_file = col_model_1.selectbox("Select Model", ["None"] + model_files)
 
         if selected_model_file != "None":

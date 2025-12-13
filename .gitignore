@@ -184,3 +184,5 @@ cython_debug/
 
 # Ignore all .pth files in the project root only
 /*.pth
+/checkpoints
+/lightning_logs
