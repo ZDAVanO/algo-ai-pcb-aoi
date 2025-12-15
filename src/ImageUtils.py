@@ -248,10 +248,14 @@ class ImageUtils:
         # Перетворюємо назад у uint8 (0 та 255)
         skeleton_img = (skeleton * 255).astype(np.uint8)
 
+        # Переконайтесь, що skeleton_img 2D
+        if skeleton_img.ndim == 3:
+            skeleton_img = skeleton_img[:, :, 0]
+
         # Детекція точок (endpoints, branchpoints)
         kernel = np.array([[1, 1, 1],
-                        [1, 0, 1],
-                        [1, 1, 1]])
+                           [1, 0, 1],
+                           [1, 1, 1]])
         neighbors = convolve2d(skeleton_img // 255, kernel, mode='same')
         neighbors = neighbors * (skeleton_img // 255)
 

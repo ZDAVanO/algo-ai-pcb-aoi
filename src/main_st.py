@@ -85,9 +85,10 @@ def load_model(model_path):
     model = smp.Unet(
         encoder_name="resnet18",
         encoder_weights=None,
+        # encoder_weights="imagenet",
         # in_channels=6,
-        in_channels=5,
-        classes=7, # ЗМІНА: 7 класів
+        in_channels=cfg.IN_CHANNELS,
+        classes=len(cfg.DEFECT_CLASSES),
         activation=None
     )
     
@@ -284,15 +285,15 @@ if img1 and img2:
         main_col_in2.write(f"prepare_multichannel_input - `{elapsed_time:.3f} sec`")
 
         # Check if channels are binary
-        binary_check_failed = False
-        for ch_idx in range(multichannel_data.shape[2]):
-            channel = multichannel_data[:, :, ch_idx]
-            unique_vals = np.unique(channel)
-            if not np.all(np.isin(unique_vals, [0, 1])):
-                binary_check_failed = True
-                main_col_in2.error(f"Channel {ch_idx} is not binary! Unique values: {unique_vals}")
-        if not binary_check_failed:
-            main_col_in2.success("All channels are binary masks (only 0 and 1 values).")
+        # binary_check_failed = False
+        # for ch_idx in range(multichannel_data.shape[2]):
+        #     channel = multichannel_data[:, :, ch_idx]
+        #     unique_vals = np.unique(channel)
+        #     if not np.all(np.isin(unique_vals, [0, 1])):
+        #         binary_check_failed = True
+        #         main_col_in2.error(f"Channel {ch_idx} is not binary! Unique values: {unique_vals}")
+        # if not binary_check_failed:
+        #     main_col_in2.success("All channels are binary masks (only 0 and 1 values).")
 
         # Move channels to first dimension for easier iteration: (Channels, H, W)
         channels_data = np.transpose(multichannel_data, (2, 0, 1))
