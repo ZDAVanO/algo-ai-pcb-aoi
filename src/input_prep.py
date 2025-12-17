@@ -7,7 +7,8 @@ from skimage.feature import local_binary_pattern
 
 def prepare_multichannel_input(test_img, 
                                ref_img, 
-                               size=(640, 640)):
+                               size,
+                               ):
     
 
 
@@ -58,7 +59,7 @@ def prepare_multichannel_input(test_img,
     c5_diff_pos = pos_diff.astype(np.float32)
     c6_diff_neg = neg_diff.astype(np.float32)
 
-
+    # c_diff_combined = (c5_diff_pos * 0.5) + (c6_diff_neg * 1.0)
 
 
 
@@ -81,6 +82,8 @@ def prepare_multichannel_input(test_img,
     # Інвертуємо, щоб дефекти світилися (були ближче до 1)
     ssim_defect_map = 1.0 - diff_map
 
+    # Обмежуємо значення до [0, 1]
+    ssim_defect_map = np.clip(ssim_defect_map, 0.0, 1.0)
 
 
 
@@ -111,44 +114,26 @@ def prepare_multichannel_input(test_img,
 
 
 
+    # Перевірка, що всі канали нормалізовані (максимум не більше 1.0)
+    channels = [
+        # c1_test,
+        # c2_ref,
+        # c3_skel,
+        1.0 - img_test,
+        1.0 - img_ref,
+        c5_diff_pos,
+        c6_diff_neg,
+        # c4_skel_ref,
+        ssim_defect_map,
+        # c4_edges,
+        # c5_texture,
+    ]
 
+    for idx, channel in enumerate(channels):
+        assert channel.max() <= 1.0, f"Channel {idx} max value {channel.max()} exceeds 1.0"
 
-
-
-
-    # # Збираємо в купу (H, W, C)
-    # combined = np.stack([c1_test, 
-    #                      c2_ref, 
-    #                     #  c3_skel, 
-    #                      c4_skel_ref, 
-    #                      c5_diff_pos, 
-    #                      c6_diff_neg
-    #                      ], 
-    #                      axis=-1)
-    
     # Збираємо в купу (H, W, C)
-    combined = np.stack([
-                        # c1_test, 
-                        #  c2_ref, 
-                        #  c3_skel, 
-
-                        1.0 - img_test,
-                        1.0 - img_ref,
-
-                         c5_diff_pos, 
-                         c6_diff_neg,
-                        #  c4_skel_ref, 
-
-                        ssim_defect_map,
-                        # c4_edges,
-                        # c5_texture,
-
-
-
-                        
-
-                         ], 
-                         axis=-1)
+    combined = np.stack(channels, axis=-1)
 
     return combined
 

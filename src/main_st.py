@@ -16,6 +16,9 @@ from input_prep import prepare_multichannel_input
 from mask_generation import generate_mask_for_file, scan_dataset
 import config as cfg
 
+from train_lightning import create_unet_model
+
+
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 
@@ -82,15 +85,16 @@ CHECKPOINTS_DIR = "checkpoints"
 # MARK: load_model
 @st.cache_resource
 def load_model(model_path):
-    model = smp.Unet(
-        encoder_name="resnet18",
-        encoder_weights=None,
-        # encoder_weights="imagenet",
-        # in_channels=6,
-        in_channels=cfg.IN_CHANNELS,
-        classes=len(cfg.DEFECT_CLASSES),
-        activation=None
-    )
+    # model = smp.Unet(
+    #     encoder_name="resnet18",
+    #     encoder_weights=None,
+    #     # encoder_weights="imagenet",
+    #     # in_channels=6,
+    #     in_channels=cfg.IN_CHANNELS,
+    #     classes=len(cfg.DEFECT_CLASSES),
+    #     activation=None
+    # )
+    model = create_unet_model()
     
     # Логіка завантаження ваг залежно від формату
     if model_path.endswith(".ckpt"):
