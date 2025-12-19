@@ -1,8 +1,8 @@
 import cv2
 import numpy as np
 from scipy.ndimage import label
-from skimage.morphology import skeletonize as sk_skeletonize
 from scipy.signal import convolve2d
+from skimage.morphology import skeletonize as sk_skeletonize
 
 
 # MARK: ImageUtils
@@ -278,6 +278,27 @@ class ImageUtils:
             'branches': branches,
             'result_rgb': result_rgb
         }
+
+
+    # MARK: safe_zone_diff
+    @staticmethod
+    def safe_zone_diff(ref_img: np.ndarray, test_img: np.ndarray, kernel_size: int = 3) -> np.ndarray:
+        """
+        Обчислює різницю між зображеннями, ігноруючи зміни на краях (safe zone).
+        - ref_img, test_img: uint8, 0/255, однакового розміру.
+        - kernel_size: товщина зони краю (за замовчуванням 3).
+        Повертає: float32 маску різниці [0,1], де зміни на краях ігноруються.
+        """
+        kernel = np.ones((kernel_size, kernel_size), np.uint8)
+        # Градієнт — контури товщиною kernel_size пікселів
+        edges_mask = cv2.morphologyEx(ref_img, cv2.MORPH_GRADIENT, kernel)
+        # Абсолютна різниця
+        diff_abs = cv2.absdiff(ref_img, test_img)
+        # Вимикаємо різницю на краях
+        diff_clean = cv2.subtract(diff_abs, edges_mask)
+        # Масштабуємо до [0,1]
+        c_diff_clean = diff_clean.astype(np.float32) / 255.0
+        return c_diff_clean
 
 
 

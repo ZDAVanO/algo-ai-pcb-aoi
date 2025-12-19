@@ -1,14 +1,38 @@
 import numpy as np
+import datetime
 
+
+# --- Dataset settings ---
+DATASET_IMAGE_EXTENSION = "png"  # Format of dataset images: 'jpg' or 'png'
+DeepPCB_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData"
+DeepPCB_MASKS_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData\masks"
+MAX_SAMPLES = 150
+
+# --- Model settings ---
 IMAGE_SIZE = (640, 640)  # (width, height)
-# IMAGE_SIZE = (320, 320)  # (width, height)
+# IMAGE_SIZE = (320, 320)
+IN_CHANNELS = 5          # Number of input channels for the model
+ENCODER_NAME = "resnet18"  # Encoder for segmentation model
 
-IN_CHANNELS = 5 # Number of input channels for the model
+# --- Training settings ---
+BATCH_SIZE = 8
+MAX_EPOCHS = 300
+LR = 0.0001
 
-# Format of dataset images: 'jpg' or 'png'
-DATASET_IMAGE_EXTENSION = "png"
+# --- Checkpoint settings ---
+CHECKPOINTS_DIR = "checkpoints"
 
 
+# MARK: get_experiment_name
+def get_experiment_name():
+    now = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M")
+    return (
+        f"{now}-unet-enc={ENCODER_NAME}"
+        f"_ic={IN_CHANNELS}"
+        f"_bs={BATCH_SIZE}"
+        f"_lr={LR}"
+        f"_ds={MAX_SAMPLES}"
+    )
 
 
 
