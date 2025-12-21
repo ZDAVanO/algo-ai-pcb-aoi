@@ -4,8 +4,8 @@ import datetime
 
 # --- Dataset settings ---
 DATASET_IMAGE_EXTENSION = "png"  # Format of dataset images: 'jpg' or 'png'
-DeepPCB_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData"
-DeepPCB_MASKS_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData\masks"
+DeepPCB_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB\PCBData"
+DeepPCB_MASKS_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB\PCBData\masks"
 MAX_SAMPLES = 150
 
 # --- Model settings ---

@@ -130,59 +130,51 @@ class PCBModel(L.LightningModule):
 
 
 
-        # # Рахуємо розміри: 80% на навчання, 20% на тест
-        # train_size = int(0.1005 * len(all_samples)) # 0.1005
+        # Рахуємо розміри: 80% на навчання, 20% на тест
+        train_size = int(0.8 * len(all_samples)) # 0.1005
+        val_size = len(all_samples) - train_size
+        # train_size = min(cfg.MAX_SAMPLES, len(all_samples))
         # val_size = len(all_samples) - train_size
-        # # train_size = min(cfg.MAX_SAMPLES, len(all_samples))
-        # # val_size = len(all_samples) - train_size
         
-
-        # # Генеруємо випадкові індекси для розбиття
-        # generator = torch.Generator().manual_seed(42)
-        # train_subset, val_subset = random_split(range(len(all_samples)), 
-        #                                         [train_size, val_size], 
-        #                                         generator=generator)
-        
-        # # Витягуємо семпли за індексами
-        # train_samples = [all_samples[i] for i in train_subset.indices]
-        # val_samples = [all_samples[i] for i in val_subset.indices]
-
-        # # Створюємо окремі датасети: тренувальний з аугментацією, валідаційний без
-        # self.train_ds = DeepPCBDataset(samples=train_samples, transform=train_transform, stage='train')
-        # self.val_ds = DeepPCBDataset(samples=val_samples, transform=None, stage='train')
-        
-
-
-
-
-        # Явно задаємо розміри підмножин
-        train_size = 150
-        val_size = 300
-
-        # Перевіряємо, щоб не вийти за межі кількості зразків
-        total_needed = train_size + val_size
-        if total_needed > len(all_samples):
-            raise ValueError(f"Requested {total_needed} samples, but only {len(all_samples)} available.")
 
         # Генеруємо випадкові індекси для розбиття
         generator = torch.Generator().manual_seed(42)
-        indices = torch.randperm(len(all_samples), generator=generator).tolist()
-        train_indices = indices[:train_size]
-        val_indices = indices[train_size:train_size+val_size]
+        train_subset, val_subset = random_split(range(len(all_samples)), 
+                                                [train_size, val_size], 
+                                                generator=generator)
+        
+        # Витягуємо семпли за індексами
+        train_samples = [all_samples[i] for i in train_subset.indices]
+        val_samples = [all_samples[i] for i in val_subset.indices]
 
-        train_samples = [all_samples[i] for i in train_indices]
-        val_samples = [all_samples[i] for i in val_indices]
+
+
+        # # Явно задаємо розміри підмножин
+        # train_size = 150
+        # val_size = 300
+
+        # # Перевіряємо, щоб не вийти за межі кількості зразків
+        # total_needed = train_size + val_size
+        # if total_needed > len(all_samples):
+        #     raise ValueError(f"Requested {total_needed} samples, but only {len(all_samples)} available.")
+
+        # # Генеруємо випадкові індекси для розбиття
+        # generator = torch.Generator().manual_seed(42)
+        # indices = torch.randperm(len(all_samples), generator=generator).tolist()
+        # train_indices = indices[:train_size]
+        # val_indices = indices[train_size:train_size+val_size]
+
+        # train_samples = [all_samples[i] for i in train_indices]
+        # val_samples = [all_samples[i] for i in val_indices]
+
+
+
+
 
         # Створюємо окремі датасети: тренувальний з аугментацією, валідаційний без
         self.train_ds = DeepPCBDataset(samples=train_samples, transform=train_transform, stage='train')
         self.val_ds = DeepPCBDataset(samples=val_samples, transform=None, stage='train')
-
-
-
-
-
-
-
+        
         print(f"Train samples: {len(self.train_ds)}, Validation samples: {len(self.val_ds)}")
 
 

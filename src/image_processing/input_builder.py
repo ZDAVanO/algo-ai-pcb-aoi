@@ -37,9 +37,9 @@ def prepare_multichannel_input(test_img,
 
 
     # # 1. Оригінал (бінарний)
-    # bin_test = iu.binarize(test_img)
-    # bin_test = iu.invert_binary(bin_test)
-    # c1_test = bin_test.astype(np.float32)
+    bin_test = iu.binarize(test_img)
+    bin_test = iu.invert_binary(bin_test)
+    c1_test = bin_test.astype(np.float32)
     
     # 2. Референс (бінарний)
     bin_ref = iu.binarize(ref_img)
@@ -56,36 +56,34 @@ def prepare_multichannel_input(test_img,
     
 
 
-    # # 5 & 6. Різниця
-    # pos_diff, neg_diff = iu.compare_binary_images(ref_img, test_img)
-    # # c5_diff_pos = pos_diff.astype(np.float32)
-    # # c6_diff_neg = neg_diff.astype(np.float32)
+    # 5 & 6. Різниця
+    pos_diff, neg_diff = iu.compare_binary_images(ref_img, test_img)
     # c5_diff_pos = pos_diff.astype(np.float32)
     # c6_diff_neg = neg_diff.astype(np.float32)
+    c5_diff_pos = pos_diff.astype(np.float32)
+    c6_diff_neg = neg_diff.astype(np.float32)
 
-    # # c_diff_combined = (c5_diff_pos * 0.5) + (c6_diff_neg * 1.0)
+    # c_diff_combined = (c5_diff_pos * 0.5) + (c6_diff_neg * 1.0)
 
+    pos_diff = iu.remove_noise_reconstruction(pos_diff, kernel_size=3, iterations=1)
+    neg_diff = iu.remove_noise_reconstruction(neg_diff, kernel_size=3, iterations=1)
 
-
-    # pos_diff = iu.remove_noise_reconstruction(pos_diff, kernel_size=3, iterations=1)
-    # neg_diff = iu.remove_noise_reconstruction(neg_diff, kernel_size=3, iterations=1)
-
-    # c5_diff_pos = pos_diff.astype(np.float32)
-    # c6_diff_neg = neg_diff.astype(np.float32)
-
-
+    c5_diff_pos = pos_diff.astype(np.float32)
+    c6_diff_neg = neg_diff.astype(np.float32)
 
 
-    # # 3. SSIM Map (Це "розумна" різниця)
-    # # win_size має бути непарним, data_range=1.0 бо ми нормалізували
-    # score, diff_map = ssim(img_ref, img_test, full=True, data_range=1.0, win_size=11)
 
-    # # diff_map в SSIM: 1 - ідентично, 0 - зовсім різне. 
-    # # Інвертуємо, щоб дефекти світилися (були ближче до 1)
-    # ssim_defect_map = 1.0 - diff_map
 
-    # # Обмежуємо значення до [0, 1]
-    # ssim_defect_map = np.clip(ssim_defect_map, 0.0, 1.0)
+    # 3. SSIM Map (Це "розумна" різниця)
+    # win_size має бути непарним, data_range=1.0 бо ми нормалізували
+    score, diff_map = ssim(img_ref, img_test, full=True, data_range=1.0, win_size=11)
+
+    # diff_map в SSIM: 1 - ідентично, 0 - зовсім різне. 
+    # Інвертуємо, щоб дефекти світилися (були ближче до 1)
+    ssim_defect_map = 1.0 - diff_map
+
+    # Обмежуємо значення до [0, 1]
+    ssim_defect_map = np.clip(ssim_defect_map, 0.0, 1.0)
 
 
 
@@ -151,14 +149,18 @@ def prepare_multichannel_input(test_img,
         # c3_skel,
         1.0 - img_test,
         1.0 - img_ref,
+
         # c5_diff_pos,
         # c6_diff_neg,
+        
         c_diff_clean,
         
         c4_skel_ref,
+
         # ssim_defect_map,
         # c4_edges,
         # c5_texture,
+
         c_dist,
         
     ]

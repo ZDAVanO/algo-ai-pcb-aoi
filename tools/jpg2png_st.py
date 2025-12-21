@@ -6,8 +6,8 @@ import shutil
 import streamlit as st
 
 # Default paths
-DEFAULT_ROOT_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData"
-DEFAULT_JPG2PNG_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB-master\PCBData\jpg2png"
+DEFAULT_ROOT_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB\PCBData"
+DEFAULT_JPG2PNG_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB\PCBData\jpg2png"
 DEFAULT_TOOL_PATH = r"C:\Vault\GitHub\algo-ai-pcb-aoi\tools\jpeg2png_1.02_x64.exe"
 
 st.set_page_config(
