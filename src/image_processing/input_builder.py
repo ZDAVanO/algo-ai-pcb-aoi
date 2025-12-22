@@ -65,8 +65,8 @@ def prepare_multichannel_input(test_img,
 
     # c_diff_combined = (c5_diff_pos * 0.5) + (c6_diff_neg * 1.0)
 
-    pos_diff = iu.remove_noise_reconstruction(pos_diff, kernel_size=3, iterations=1)
-    neg_diff = iu.remove_noise_reconstruction(neg_diff, kernel_size=3, iterations=1)
+    # pos_diff = iu.remove_noise_reconstruction(pos_diff, kernel_size=3, iterations=1)
+    # neg_diff = iu.remove_noise_reconstruction(neg_diff, kernel_size=3, iterations=1)
 
     c5_diff_pos = pos_diff.astype(np.float32)
     c6_diff_neg = neg_diff.astype(np.float32)
@@ -118,7 +118,7 @@ def prepare_multichannel_input(test_img,
     dist_ref = cv2.distanceTransform((bin_ref * 255), cv2.DIST_L2, 5)
     # Нормалізація в 0..1
     c_dist = cv2.normalize(dist_ref, None, 0, 1.0, cv2.NORM_MINMAX, dtype=cv2.CV_32F)
-
+    # c_dist = np.zeros_like(dist_ref, dtype=np.float32)
 
 
 
@@ -142,18 +142,37 @@ def prepare_multichannel_input(test_img,
 
 
 
+    diff_lost = cv2.subtract(ref_img, test_img)
+    diff_lost_clean = cv2.subtract(diff_lost, edges_mask)
+    c_diff_lost = diff_lost_clean.astype(np.float32) / 255.0
+    # c_diff_lost = cv2.normalize(c_diff_lost, None, 0, 1.0, cv2.NORM_MINMAX)
+
+    diff_added = cv2.subtract(test_img, ref_img)
+    diff_added_clean = cv2.subtract(diff_added, edges_mask)
+    c_diff_added = diff_added_clean.astype(np.float32) / 255.0
+    # c_diff_added = cv2.normalize(c_diff_added, None, 0, 1.0, cv2.NORM_MINMAX)
+    # c_diff_sum = c_diff_lost + c_diff_added
+
+
+
     # Перевірка, що всі канали нормалізовані (максимум не більше 1.0)
     channels = [
-        # c1_test,
-        # c2_ref,
+        c1_test,
+        c2_ref,
+        
         # c3_skel,
-        1.0 - img_test,
-        1.0 - img_ref,
+
+        # 1.0 - img_test,
+        # 1.0 - img_ref,
 
         # c5_diff_pos,
         # c6_diff_neg,
         
-        c_diff_clean,
+        # c_diff_clean,
+        
+        # c_diff_sum,
+        c_diff_lost,
+        c_diff_added,
         
         c4_skel_ref,
 
@@ -162,6 +181,9 @@ def prepare_multichannel_input(test_img,
         # c5_texture,
 
         c_dist,
+        # edges_mask / 255.0,
+
+        
         
     ]
 

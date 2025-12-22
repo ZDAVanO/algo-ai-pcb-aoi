@@ -17,7 +17,7 @@ from datasets import DeepPCBDataset
 # from skimage.color import label2rgb
 
 import math
-
+from skimage.metrics import structural_similarity as ssim
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -204,6 +204,7 @@ tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["Skeletonization",
                                             "Mask Generator", 
                                             "Augmentation Preview",
                                             "Patch Viewer",
+                                            # "Tab 7",
                                             ])
 
 # if not (img1 and img2):
@@ -251,6 +252,7 @@ with tab2:
         pos, neg = iu.compare_binary_images(img1_np, img2_np)
         combined_mask = iu.combine_masks_color(pos, neg)
         m_col3.image(combined_mask, caption="Differences")
+        combined = pos + neg
 
         # --- Global auto-update switch ---
         auto_update = st.toggle("Execute", value=False)
@@ -263,7 +265,7 @@ with tab2:
             if auto_update:
                 with st.spinner("Execution...", show_time=True):
                     start_time_thin = time.time()
-                    res = iu.filter_thin(pos, thickness=int(thickness_thin))
+                    res = iu.filter_thin(combined, thickness=int(thickness_thin))
                     elapsed_time_thin = time.time() - start_time_thin
                     st.image(res.astype(np.uint8) * 255, caption="")
                     st.success(f"filter_thin took {elapsed_time_thin:.3f} s")
@@ -304,27 +306,27 @@ with tab2:
                     st.success(f"remove_noise_geometry took {elapsed_time_geom:.3f} s")
 
 
-        # --- filter_thin_ignore_large ---
-        with f_col2.expander("filter_thin_ignore_large", expanded=True):
-            thickness = st.number_input("thickness", 
-                                        min_value=1, 
-                                        max_value=20, 
-                                        value=3, 
-                                        step=1, 
-                                        key="thickness_tab2")
-            min_area = st.number_input("min_area", 
-                                    min_value=1, 
-                                    max_value=1000, 
-                                    value=100, 
-                                    step=1, 
-                                    key="min_area_tab2")
-            if auto_update:
-                with st.spinner("Execution...", show_time=True):
-                    start_time_cmp = time.time()
-                    res = iu.filter_thin_ignore_large(combined_mask, thickness=int(thickness), min_area=int(min_area))
-                    elapsed_time_cmp = time.time() - start_time_cmp
-                    st.image(res * 255, caption="")
-                    st.success(f"filter_thin_ignore_large (twise) took {elapsed_time_cmp:.3f} s")
+        # # --- filter_thin_ignore_large ---
+        # with f_col2.expander("filter_thin_ignore_large", expanded=True):
+        #     thickness = st.number_input("thickness", 
+        #                                 min_value=1, 
+        #                                 max_value=20, 
+        #                                 value=3, 
+        #                                 step=1, 
+        #                                 key="thickness_tab2")
+        #     min_area = st.number_input("min_area", 
+        #                             min_value=1, 
+        #                             max_value=1000, 
+        #                             value=100, 
+        #                             step=1, 
+        #                             key="min_area_tab2")
+        #     if auto_update:
+        #         with st.spinner("Execution...", show_time=True):
+        #             start_time_cmp = time.time()
+        #             res = iu.filter_thin_ignore_large(combined_mask, thickness=int(thickness), min_area=int(min_area))
+        #             elapsed_time_cmp = time.time() - start_time_cmp
+        #             st.image(res * 255, caption="")
+        #             st.success(f"filter_thin_ignore_large (twise) took {elapsed_time_cmp:.3f} s")
 
 
     
@@ -642,5 +644,15 @@ with tab6:
         if vis_mask is not None:
             mask_patches = get_patches(vis_mask, patch_size=256, overlap=64)
             show_patches_grid(mask_patches, t6_col3)
+
+
+# # MARK: Tab 7
+# with tab7:
+#     if (img1 and img2):
+#         pass
+
+
+
+
 
 

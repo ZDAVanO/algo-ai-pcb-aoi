@@ -11,7 +11,7 @@ MAX_SAMPLES = 150
 # --- Model settings ---
 IMAGE_SIZE = (640, 640)  # (width, height)
 # IMAGE_SIZE = (320, 320)
-IN_CHANNELS = 5          # Number of input channels for the model
+IN_CHANNELS = 6          # Number of input channels for the model
 ENCODER_NAME = "resnet18"  # Encoder for segmentation model
 
 # --- Training settings ---
