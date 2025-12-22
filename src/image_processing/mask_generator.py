@@ -54,16 +54,16 @@ def generate_mask(test_img, temp_img, annotation_lines):
 
 
 
-    # Створюємо маску "безпечної зони" на краях
+    # Create a "safe zone" mask at the edges
     kernel = np.ones((3,3), np.uint8)
-    # Градієнт - це власне контури товщиною 3 пікселі
+    # Gradient - essentially contours with a thickness of 3 pixels
     edges_mask = cv2.morphologyEx(temp_img, cv2.MORPH_GRADIENT, kernel)
 
-    # Рахуємо звичайну різницю
+    # Calculate the absolute difference
     diff_abs = cv2.absdiff(temp_img, test_img)
 
-    # "Вимикаємо" різницю там, де вона потрапляє на краї (прибираємо ghosting)
-    # Тобто, якщо різниця лежить на краю доріжки - ми її ігноруємо
+    # "Disable" the difference where it falls on the edges (remove ghosting)
+    # That is, if the difference lies on the edge of a track, we ignore it
     diff_clean = cv2.subtract(diff_abs, edges_mask) 
 
     # diff_clean = iu.remove_noise_reconstruction(diff_clean, kernel_size=3, iterations=2)
@@ -74,11 +74,11 @@ def generate_mask(test_img, temp_img, annotation_lines):
     diff_thresh = (c_diff_clean > 0.1).astype(np.uint8) * 255
 
 
-    # # Видалити компоненти менше N пікселів (наприклад, 5)
+    # # Remove components smaller than N pixels (e.g., 5)
     # num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(diff_thresh, connectivity=8)
     # min_area = 20
     # clean_mask = np.zeros_like(diff_thresh)
-    # for i in range(1, num_labels):  # 0 - фон
+    # for i in range(1, num_labels):  # 0 - background
     #     if stats[i, cv2.CC_STAT_AREA] >= min_area:
     #         clean_mask[labels == i] = 255
     # diff_thresh = clean_mask

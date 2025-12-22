@@ -222,21 +222,22 @@ if (img1 and img2):
 
 # MARK: Tab 1
 with tab1:
-    if (img1 and img2):
+    # if (img1 and img2):
+    if (img2):
         # Вимірюємо час скелетизації для обох зображень
         start_time_skel = time.time()
-        processed1 = iu.process_pcb_skeleton(img1_np, invert=True)
+        # processed1 = iu.process_pcb_skeleton(img1_np, invert=True)
         processed2 = iu.process_pcb_skeleton(img2_np, invert=True)
         elapsed_time_skel = time.time() - start_time_skel
 
         m_col1, m_col2, m_col3 = st.columns(3)
-        m_col1.image(processed1['binary'] * 255, caption="Binary Image 1", channels="GRAY")
-        m_col1.image(processed1['skeleton'].astype(np.uint8) * 255, caption="Skeleton Image 1", channels="GRAY")
-        m_col1.image(processed1['result_rgb'], caption="Result Image 1", channels="RGB")
+        # m_col1.image(processed1['binary'] * 255, caption="Binary Image 1", channels="GRAY")
+        # m_col1.image(processed1['skeleton'].astype(np.uint8) * 255, caption="Skeleton Image 1", channels="GRAY")
+        # m_col1.image(processed1['result_rgb'], caption="Result Image 1", channels="RGB")
 
-        m_col2.image(processed2['binary']* 255, caption="Binary Image 2", channels="GRAY")
+        m_col1.image(processed2['binary']* 255, caption="Binary Image 2", channels="GRAY")
         m_col2.image(processed2['skeleton'].astype(np.uint8) * 255, caption="Skeleton Image 2", channels="GRAY")
-        m_col2.image(processed2['result_rgb'], caption="Result Image 2", channels="RGB")
+        m_col3.image(processed2['result_rgb'], caption="Result Image 2", channels="RGB")
 
         # Вивід часу скелетизації
         st.info(f"process_pcb_skeleton took {elapsed_time_skel:.3f} s")
@@ -437,6 +438,7 @@ with tab3:
                             clamp=True,
                             channels='RGB'
                             )
+            # col_res2.image(img1_np, caption=f"Input 1 (Test) ({img1_np.shape[1]}x{img1_np.shape[0]})")
             
             # # Легенда
             # col_res2.markdown(cfg.get_legend_markdown(), unsafe_allow_html=True)

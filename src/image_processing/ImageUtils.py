@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 from scipy.ndimage import label
 from scipy.signal import convolve2d
-from skimage.morphology import skeletonize as sk_skeletonize
+from skimage.morphology import skeletonize as sk_skeletonize, medial_axis
 
 
 # MARK: ImageUtils
@@ -13,18 +13,18 @@ class ImageUtils:
     @staticmethod
     def binarize(img: np.ndarray) -> np.ndarray:
 
-        # Якщо вже бінарна маска
+        # If already a binary mask
         unique = np.unique(img)
         if np.array_equal(unique, [0, 1]):
             # print("Image is already binary (0/1).")
             return img.astype(np.uint8)
         
-        # Якщо бінарна маска 0/255 то повертаємо 0/1
+        # If binary mask 0/255, convert to 0/1
         if np.array_equal(unique, [0, 255]):
             # print("Image is binary (0/255). Converting to 0/1.")
             return (img == 255).astype(np.uint8)
         
-        # Якщо кольорове або не-бінарне
+        # If color or non-binary
         if len(img.shape) == 3:
             # print("Converting color image to grayscale for binarization.")
             img = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
@@ -36,7 +36,7 @@ class ImageUtils:
     @staticmethod
     def invert_binary(binary_img: np.ndarray) -> np.ndarray:
         """
-        Інвертує бінарну маску 0-1.
+        Inverts a binary mask 0-1.
         """
         return 1 - binary_img
     
@@ -45,7 +45,7 @@ class ImageUtils:
     @staticmethod
     def mask_to_vis(mask: np.ndarray) -> np.ndarray:
         """
-        Перетворює бінарну маску (0/1 або bool) у зображення для візуалізації (0/255, uint8).
+        Converts a binary mask (0/1 or bool) to an image for visualization (0/255, uint8).
         """
         mask_uint8 = (mask.astype(np.uint8)) * 255
         return mask_uint8
@@ -55,13 +55,13 @@ class ImageUtils:
     @staticmethod
     def combine_masks_color(pos_mask: np.ndarray, neg_mask: np.ndarray) -> np.ndarray:
         """
-        Створює кольорову маску для двох бінарних масок:
-        зелений — позитивні зміни, червоний — негативні.
+        Creates a color mask for two binary masks:
+        green — positive changes, red — negative.
         """
         h, w = pos_mask.shape
         color_mask = np.zeros((h, w, 3), dtype=np.uint8)
-        color_mask[pos_mask.astype(bool)] = [0, 255, 0]   # зелений
-        color_mask[neg_mask.astype(bool)] = [255, 0, 0]   # червоний
+        color_mask[pos_mask.astype(bool)] = [0, 255, 0]   # green
+        color_mask[neg_mask.astype(bool)] = [255, 0, 0]   # red
         return color_mask
 
 
@@ -77,13 +77,13 @@ class ImageUtils:
     @staticmethod
     def compare_binary_images(img1: np.ndarray, img2: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
-        # Перетворення у бінарний формат (0/1)
+        # Convert to binary format (0/1)
         bin1 = ImageUtils.binarize(img1).astype(np.uint8)
         bin2 = ImageUtils.binarize(img2).astype(np.uint8)
 
-        # Визначаємо зміни
-        positive = (bin2 == 1) & (bin1 == 0)  # з'явилось
-        negative = (bin2 == 0) & (bin1 == 1)  # зникло
+        # Determine changes
+        positive = (bin2 == 1) & (bin1 == 0)  # appeared
+        negative = (bin2 == 0) & (bin1 == 1)  # disappeared
 
         return positive.astype(np.uint8), negative.astype(np.uint8)
     
@@ -92,8 +92,8 @@ class ImageUtils:
     @staticmethod
     def filter_thin_ignore_large(mask, thickness=3, min_area=100):
         """
-        Видаляє тонкі елементи лише у малих зв'язаних компонентах.
-        Великі компоненти залишаються без змін.
+        Removes thin elements only in small connected components.
+        Large components remain unchanged.
         """
         labeled, num = label(mask > 0)
         result = np.zeros_like(mask)
@@ -113,31 +113,31 @@ class ImageUtils:
     @staticmethod
     def remove_noise_opening(mask: np.ndarray, kernel_size: int = 3) -> np.ndarray:
         """
-        Видаляє шум за допомогою морфологічного розмикання (Opening).
+        Removes noise using morphological opening.
 
-        Що робить:
-            - Застосовує морфологічну операцію Opening (ерозія + дилатація) до маски.
-            - Видаляє дрібні об'єкти та шум, зберігаючи більші структури.
-            - Працює як з бінарними (0/255), так і з мультикласовими масками.
+        What it does:
+            - Applies morphological Opening (erosion + dilation) to the mask.
+            - Removes small objects and noise, preserving larger structures.
+            - Works with both binary (0/255) and multiclass masks.
 
-        Вхідні параметри:
-            mask (np.ndarray): Вхідна маска (бінарна або мультикласова).
-            kernel_size (int): Розмір квадратного ядра для морфологічної операції.
-                - Менше значення — менше пригнічення шуму, більше — сильніше пригнічення (може впливати на тонкі структури).
+        Parameters:
+            mask (np.ndarray): Input mask (binary or multiclass).
+            kernel_size (int): Size of the square kernel for the morphological operation.
+                - Smaller value — less noise suppression, larger — stronger suppression (may affect thin structures).
 
-        Повертає:
-            np.ndarray: Маска з видаленим шумом.
+        Returns:
+            np.ndarray: Mask with noise removed.
         """
         kernel = np.ones((kernel_size, kernel_size), np.uint8)
         
-        # Створюємо бінарну маску для морфології
+        # Create binary mask for morphology
         binary_mask = (mask > 0).astype(np.uint8) * 255
         
-        # Застосовуємо розмикання (Opening)
+        # Apply opening
         clean_binary = cv2.morphologyEx(binary_mask, cv2.MORPH_OPEN, kernel)
         
-        # Повертаємо класи назад (фільтруємо оригінальну маску)
-        # Нормалізуємо clean_binary до 0/1 перед множенням
+        # Restore classes (filter original mask)
+        # Normalize clean_binary to 0/1 before multiplying
         return mask * (clean_binary > 0).astype(mask.dtype)
 
 
@@ -145,41 +145,41 @@ class ImageUtils:
     @staticmethod
     def remove_noise_reconstruction(mask: np.ndarray, kernel_size: int = 3, iterations: int = 1) -> np.ndarray:
         """
-        Видаляє шум за допомогою ерозії з реконструкцією.
+        Removes noise using erosion with reconstruction.
 
-        Що робить:
-            - Виконує ерозію для видалення дрібних об'єктів (шуму).
-            - Відновлює лише ті об'єкти, які "вижили" після ерозії, зберігаючи їхню оригінальну форму.
-            - На відміну від звичайного Opening, не спотворює великі об'єкти.
+        What it does:
+            - Performs erosion to remove small objects (noise).
+            - Restores only those objects that "survived" erosion, preserving their original shape.
+            - Unlike standard Opening, does not distort large objects.
 
-        Вхідні параметри:
-            mask (np.ndarray): Вхідна маска (бінарна або мультикласова).
-            kernel_size (int): Розмір квадратного ядра для ерозії.
-                - Більше значення — сильніше пригнічення шуму, але може видалити тонкі структури.
-            iterations (int): Кількість ітерацій ерозії.
-                - Більше значення — сильніше пригнічення шуму.
+        Parameters:
+            mask (np.ndarray): Input mask (binary or multiclass).
+            kernel_size (int): Size of the square kernel for erosion.
+                - Larger value — stronger noise suppression, but may remove thin structures.
+            iterations (int): Number of erosion iterations.
+                - Larger value — stronger noise suppression.
 
-        Повертає:
-            np.ndarray: Маска з видаленим шумом, збереженням форми великих об'єктів.
+        Returns:
+            np.ndarray: Mask with noise removed, preserving the shape of large objects.
         """
         kernel = np.ones((kernel_size, kernel_size), np.uint8)
         binary_mask = (mask > 0).astype(np.uint8) * 255
         
-        # 1. Ерозія (створення маркерів)
+        # 1. Erosion (marker creation)
         eroded = cv2.erode(binary_mask, kernel, iterations=iterations)
         
-        # 2. Реконструкція через Connected Components
-        # Знаходимо компоненти на ОРИГІНАЛЬНІЙ масці
+        # 2. Reconstruction via Connected Components
+        # Find components on the ORIGINAL mask
         num_labels, labels = cv2.connectedComponents(binary_mask, connectivity=8)
         
-        # Знаходимо, які лейбли залишилися на еродованій масці
-        # labels[eroded > 0] дає нам список лейблів пікселів, що є білими на еродованій масці
+        # Find which labels survived on the eroded mask
+        # labels[eroded > 0] gives us the list of labels of pixels that are white on the eroded mask
         surviving_labels = np.unique(labels[eroded > 0])
         
-        # Відфільтровуємо 0 (фон)
+        # Filter out 0 (background)
         surviving_labels = surviving_labels[surviving_labels != 0]
         
-        # Створюємо маску лише з "виживших" компонентів
+        # Create mask only from "surviving" components
         reconstructed_mask = np.isin(labels, surviving_labels).astype(np.uint8) * 255
         
         return mask * (reconstructed_mask > 0).astype(mask.dtype)
@@ -189,39 +189,39 @@ class ImageUtils:
     @staticmethod
     def remove_noise_geometry(mask: np.ndarray, min_area: int = 10, min_width: int = 2) -> np.ndarray:
         """
-        Фільтрація за геометричними властивостями компонентів.
+        Filtering by geometric properties of components.
 
-        Що робить:
-            - Видаляє малі об'єкти (за площею) та дуже тонкі лінії (за шириною/висотою bounding box).
-            - Залишає лише компоненти, що відповідають мінімальним геометричним вимогам.
+        What it does:
+            - Removes small objects (by area) and very thin lines (by width/height of bounding box).
+            - Keeps only components that meet minimum geometric requirements.
 
-        Вхідні параметри:
-            mask (np.ndarray): Вхідна маска (бінарна або мультикласова).
-            min_area (int): Мінімальна площа компоненти для збереження.
-                - Менше значення — більше дрібних об'єктів залишиться.
-            min_width (int): Мінімальна ширина або висота bounding box компоненти для збереження.
-                - Менше значення — більше тонких ліній залишиться.
+        Parameters:
+            mask (np.ndarray): Input mask (binary or multiclass).
+            min_area (int): Minimum component area to keep.
+                - Smaller value — more small objects will remain.
+            min_width (int): Minimum width or height of bounding box to keep.
+                - Smaller value — more thin lines will remain.
 
-        Повертає:
-            np.ndarray: Маска з видаленими малими та тонкими об'єктами.
+        Returns:
+            np.ndarray: Mask with small and thin objects removed.
         """
         binary_mask = (mask > 0).astype(np.uint8) * 255
         num_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(binary_mask, connectivity=8)
         
-        # Створюємо маску для валідних об'єктів
+        # Create mask for valid objects
         valid_mask = np.zeros_like(binary_mask)
         
-        for i in range(1, num_labels): # 0 - фон
+        for i in range(1, num_labels): # 0 - background
             area = stats[i, cv2.CC_STAT_AREA]
             width = stats[i, cv2.CC_STAT_WIDTH]
             height = stats[i, cv2.CC_STAT_HEIGHT]
             
-            # 1. Перевірка площі
+            # 1. Area check
             if area < min_area:
                 continue
                 
-            # 2. Перевірка товщини (мінімальний вимір bounding box)
-            # Це груба оцінка, але працює для горизонтальних/вертикальних ліній зсуву
+            # 2. Thickness check (minimum bounding box dimension)
+            # This is a rough estimate, but works for horizontal/vertical shift lines
             if min(width, height) < min_width:
                 continue
                 
@@ -234,25 +234,25 @@ class ImageUtils:
     @staticmethod
     def process_pcb_skeleton(img: np.ndarray, invert=False) -> dict:
 
-        # Бінаризація (об'єкти чорні, фон білий)
+        # Binarization (objects black, background white)
         binary = ImageUtils.binarize(img)
         if invert:
             binary = ImageUtils.invert_binary(binary)
 
-        # Перетворення у формат Boolean для скелетизації
+        # Convert to Boolean format for skeletonization
         binary_bool = binary > 0
 
-        # Скелетизація (scikit-image style)
+        # Skeletonization (scikit-image style)
         skeleton = sk_skeletonize(binary_bool)
 
-        # Перетворюємо назад у uint8 (0 та 255)
+        # Convert back to uint8 (0 and 255)
         skeleton_img = (skeleton * 255).astype(np.uint8)
 
-        # Переконайтесь, що skeleton_img 2D
+        # Ensure skeleton_img is 2D
         if skeleton_img.ndim == 3:
             skeleton_img = skeleton_img[:, :, 0]
 
-        # Детекція точок (endpoints, branchpoints)
+        # Detect points (endpoints, branchpoints)
         kernel = np.array([[1, 1, 1],
                            [1, 0, 1],
                            [1, 1, 1]])
@@ -262,7 +262,7 @@ class ImageUtils:
         endpoints = (neighbors == 1)
         branches = (neighbors > 2)
 
-        # Кольорове зображення для візуалізації
+        # Color image for visualization
         result_rgb = cv2.cvtColor(skeleton_img, cv2.COLOR_GRAY2RGB)
         y_end, x_end = np.where(endpoints)
         for y, x in zip(y_end, x_end):
@@ -284,19 +284,19 @@ class ImageUtils:
     @staticmethod
     def safe_zone_diff(ref_img: np.ndarray, test_img: np.ndarray, kernel_size: int = 3) -> np.ndarray:
         """
-        Обчислює різницю між зображеннями, ігноруючи зміни на краях (safe zone).
-        - ref_img, test_img: uint8, 0/255, однакового розміру.
-        - kernel_size: товщина зони краю (за замовчуванням 3).
-        Повертає: float32 маску різниці [0,1], де зміни на краях ігноруються.
+        Computes the difference between images, ignoring changes at the edges (safe zone).
+        - ref_img, test_img: uint8, 0/255, same size.
+        - kernel_size: thickness of the edge zone (default 3).
+        Returns: float32 difference mask [0,1], where changes at the edges are ignored.
         """
         kernel = np.ones((kernel_size, kernel_size), np.uint8)
-        # Градієнт — контури товщиною kernel_size пікселів
+        # Gradient — contours with thickness kernel_size pixels
         edges_mask = cv2.morphologyEx(ref_img, cv2.MORPH_GRADIENT, kernel)
-        # Абсолютна різниця
+        # Absolute difference
         diff_abs = cv2.absdiff(ref_img, test_img)
-        # Вимикаємо різницю на краях
+        # Disable difference at the edges
         diff_clean = cv2.subtract(diff_abs, edges_mask)
-        # Масштабуємо до [0,1]
+        # Scale to [0,1]
         c_diff_clean = diff_clean.astype(np.float32) / 255.0
         return c_diff_clean
 

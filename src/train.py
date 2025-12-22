@@ -23,14 +23,14 @@ class PCBModel(L.LightningModule):
         
         self.num_classes = len(cfg.DEFECT_CLASSES)
 
-        # Ініціалізація моделі
+        # Model initialization
         self.model = create_unet_model()
 
 
-        # Функція втрат
+        # Loss function
         self.loss_fn = smp.losses.DiceLoss(mode='multiclass', from_logits=True)
 
-        # # DiceLoss + CrossEntropyLoss часто дає кращий результат
+        # # DiceLoss + CrossEntropyLoss often gives better results
         # dice_loss = smp.losses.DiceLoss(mode='multiclass', from_logits=True)
         # ce_loss = torch.nn.CrossEntropyLoss()
 
@@ -40,8 +40,8 @@ class PCBModel(L.LightningModule):
         # self.loss_fn = loss_fn
 
 
-        # Метрика IoU (Jaccard Index)
-        # Вона показує якість перекриття масок (0 - погано, 1 - ідеально)
+        # IoU Metric (Jaccard Index)
+        # It shows the quality of mask overlap (0 - poor, 1 - perfect)
         self.train_iou = torchmetrics.JaccardIndex(task="multiclass", num_classes=self.num_classes)
 
         self.val_iou = torchmetrics.JaccardIndex(task="multiclass", num_classes=self.num_classes)
@@ -55,20 +55,20 @@ class PCBModel(L.LightningModule):
     def training_step(self, batch, batch_idx):
         images, masks = batch
         
-        # Не треба робити .to(device), Lightning робить це сам!
+        # No need to do .to(device), Lightning handles it automatically!
         outputs = self(images)
         loss = self.loss_fn(outputs, masks)
 
-        # Рахуємо метрику (точність)
-        # outputs - це логіти, тому беремо argmax, щоб отримати класи
+        # Calculate metric (accuracy)
+        # outputs are logits, so we take argmax to get the classes
         preds = torch.argmax(outputs, dim=1)
         iou = self.train_iou(preds, masks)
 
-        # Логування: prog_bar=True виведе loss прямо в консоль під час навчання
+        # Logging: prog_bar=True will display loss directly in the console during training
         self.log("train_loss", loss, prog_bar=True, on_step=True, on_epoch=True)
         self.log("train_iou", iou, prog_bar=True, on_step=False, on_epoch=True)
 
-        # Логування поточного learning rate
+        # Log the current learning rate
         current_lr = self.trainer.optimizers[0].param_groups[0]['lr']
         self.log("lr", current_lr, prog_bar=False, on_step=False, on_epoch=True)
 
@@ -83,12 +83,12 @@ class PCBModel(L.LightningModule):
         preds = torch.argmax(outputs, dim=1)
         self.val_iou(preds, masks)
         
-        # Важливо: логуємо з префіксом 'val_'
+        # Important: log with the prefix 'val_'
         self.log("val_loss", loss, on_step=False, on_epoch=True, prog_bar=True)
         self.log("val_iou", self.val_iou, on_step=False, on_epoch=True, prog_bar=True)
 
 
-    # Налаштування оптимізатора
+    # Optimizer configuration
     # def configure_optimizers(self):
     #     return torch.optim.Adam(self.parameters(), lr=cfg.LR)
 
@@ -115,11 +115,11 @@ class PCBModel(L.LightningModule):
     # MARK: setup
     def setup(self, stage=None):
 
-        # Визначаємо аугментації для тренування
+        # Define augmentations for training
         train_transform = get_train_augmentations()
 
-        # Скануємо папку один раз, щоб отримати повний список файлів
-        # stage='train' гарантує, що ми беремо тільки ті, де є маски
+        # Scan the folder once to get the full list of files
+        # stage='train' ensures we only take those with masks
         temp_dataset = DeepPCBDataset(root_dir=self.data_dir, stage='train')
         all_samples = temp_dataset.samples
         
@@ -130,35 +130,35 @@ class PCBModel(L.LightningModule):
 
 
 
-        # Рахуємо розміри: 80% на навчання, 20% на тест
-        train_size = int(0.8 * len(all_samples)) # 0.1005
+        # Calculate sizes: 80% for training, 20% for validation
+        train_size = int(0.1005 * len(all_samples)) # 0.1005 0.8
         val_size = len(all_samples) - train_size
         # train_size = min(cfg.MAX_SAMPLES, len(all_samples))
         # val_size = len(all_samples) - train_size
         
 
-        # Генеруємо випадкові індекси для розбиття
+        # Generate random indices for splitting
         generator = torch.Generator().manual_seed(42)
         train_subset, val_subset = random_split(range(len(all_samples)), 
                                                 [train_size, val_size], 
                                                 generator=generator)
         
-        # Витягуємо семпли за індексами
+        # Extract samples by indices
         train_samples = [all_samples[i] for i in train_subset.indices]
         val_samples = [all_samples[i] for i in val_subset.indices]
 
 
 
-        # # Явно задаємо розміри підмножин
+        # # Explicitly set subset sizes
         # train_size = 150
         # val_size = 300
 
-        # # Перевіряємо, щоб не вийти за межі кількості зразків
+        # # Ensure we don't exceed the number of available samples
         # total_needed = train_size + val_size
         # if total_needed > len(all_samples):
         #     raise ValueError(f"Requested {total_needed} samples, but only {len(all_samples)} available.")
 
-        # # Генеруємо випадкові індекси для розбиття
+        # # Generate random indices for splitting
         # generator = torch.Generator().manual_seed(42)
         # indices = torch.randperm(len(all_samples), generator=generator).tolist()
         # train_indices = indices[:train_size]
@@ -171,7 +171,7 @@ class PCBModel(L.LightningModule):
 
 
 
-        # Створюємо окремі датасети: тренувальний з аугментацією, валідаційний без
+        # Create separate datasets: training with augmentation, validation without
         self.train_ds = DeepPCBDataset(samples=train_samples, transform=train_transform, stage='train')
         self.val_ds = DeepPCBDataset(samples=val_samples, transform=None, stage='train')
         
@@ -187,7 +187,7 @@ class PCBModel(L.LightningModule):
 
 
     def val_dataloader(self):
-        # Важливо: shuffle=False для валідації (не треба мішати)
+        # Important: shuffle=False for validation (no need to shuffle)
         return DataLoader(self.val_ds, 
                           batch_size=self.batch_size, 
                           shuffle=False, 
@@ -198,9 +198,9 @@ class PCBModel(L.LightningModule):
 # MARK: train
 def train():
 
-    torch.set_float32_matmul_precision('medium') # Оптимізація точності матричних множень
+    torch.set_float32_matmul_precision('medium') # Optimize matrix multiplication precision
 
-    # 1. Створюємо модуль
+    # 1. Create the module
     model = PCBModel(data_dir=cfg.DeepPCB_DIR, batch_size=cfg.BATCH_SIZE)
 
     pcb_logger = TensorBoardLogger(
@@ -209,7 +209,7 @@ def train():
         # version=os.path.basename(cfg.DeepPCB_DIR),
     )
 
-    # 2. Налаштовуємо чекпоінти (авто-збереження)
+    # 2. Configure checkpoints (auto-saving)
     checkpoint_callback = ModelCheckpoint(
         dirpath=cfg.CHECKPOINTS_DIR,
         filename=(
@@ -221,31 +221,30 @@ def train():
         mode="max"
     )
 
-    # 2. Early Stopping: зупиняє навчання, якщо прогресу немає
+    # 2. Early Stopping: stops training if no progress is made
     early_stop_callback = EarlyStopping(
         monitor="val_iou",
-        min_delta=0.001,     # Мінімальне покращення, яке рахується
-        patience=10,         # Скільки епох чекати, якщо покращення немає
-        # verbose=True,
+        min_delta=0.001,     # Minimum improvement to be considered
+        patience=10,         # How many epochs to wait if no improvement
         verbose=False,
         mode="max"
     )
 
-    # 3. Ініціалізуємо Тренера (Trainer)
+    # 3. Initialize the Trainer
     trainer = L.Trainer(
         max_epochs=cfg.MAX_EPOCHS,
-        accelerator="auto", # "auto" сам знайде CUDA (або CPU)
+        accelerator="auto", # "auto" will automatically find CUDA (or CPU)
         devices=1,
         callbacks=[checkpoint_callback, early_stop_callback],
-        precision="16-mixed",  # Використовує змішану точність для швидшого навчання на сумісних GPU
+        precision="16-mixed",  # Use mixed precision for faster training on compatible GPUs
         
         logger=pcb_logger,
-        # log_every_n_steps=1 # Розкоментуй, якщо dataset малий, щоб бачити логи частіше
+        # log_every_n_steps=1 # Uncomment if the dataset is small to see logs more frequently
     )
 
     print("Starting training with PyTorch Lightning...")
 
-    # 4. Запускаємо навчання однією командою
+    # 4. Start training with a single command
     trainer.fit(model)
     # trainer.fit(model, ckpt_path="checkpoints/pcb-unet-epoch=01-val_iou=0.61.ckpt")
     
