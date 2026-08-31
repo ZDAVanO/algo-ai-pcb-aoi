@@ -105,7 +105,7 @@ def generate_mask(test_img, temp_img, annotation_lines):
             roi_diff = diff_thresh[y1:y2, x1:x2]
             roi_mask = final_mask[y1:y2, x1:x2]
 
-            # Apply mapping from dataset class (1-6) to our class (1-4)
+            # Apply mapping from dataset class (1-6) to our class (1-6)
             mapped_defect = cfg.DATASET_CLASS_MAPPING.get(defect_type, defect_type)
 
             roi_mask[roi_diff > 0] = mapped_defect

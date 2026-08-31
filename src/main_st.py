@@ -17,63 +17,13 @@ from datasets import DeepPCBDataset
 # from skimage.color import label2rgb
 
 import math
-from skimage.metrics import structural_similarity as ssim
+# from skimage.metrics import structural_similarity as ssim
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 
-# MARK: st config
-st.set_page_config(
-    page_title="algo-ai-pcb-aoi",
-    page_icon= "🔬",
-    layout="wide" # wide, centered
-)
-
-st.markdown("""
-    <style>
-    [data-testid=stSidebarUserContent] [data-testid=stExpanderDetails]:nth-of-type(1) [data-testid=stVerticalBlock]{
-        gap: 0.15rem;
-    }
-    [data-testid=stExpanderDetails]:nth-of-type(1) [data-testid=stVerticalBlock]{
-        gap: 0.5rem;
-    }
-    [data-testid=stExpanderDetails]:nth-of-type(1){
-        padding: 0.75rem;
-    }
-    [data-testid=stMainBlockContainer]:nth-of-type(1){
-        padding-left: 1rem;
-        padding-right: 1rem;
-    }
-    
-    
-    .stAppDeployButton {
-        display: none !important;
-    }
-
-
-    [data-testid=stHeader] {
-        background: transparent !important;
-        # opacity: 0.5;
-        pointer-events: none;
-    }
-            
-    [data-testid=stToolbar] {
-        pointer-events: none;
-    }
-
-    [data-testid=stToolbar] > div {
-        pointer-events: none !important;
-    }
-
-    [data-testid=stToolbar] > div * {
-        pointer-events: auto;
-    }
-
-
-    </style>
-    """,
-    unsafe_allow_html=True
-)
+from config_st import setup_streamlit_config
+setup_streamlit_config("algo-ai-pcb-aoi", layout="wide")
 
 
 
@@ -100,11 +50,10 @@ def load_model(model_path):
     # Логіка завантаження ваг залежно від формату
     if model_path.endswith(".ckpt"):
         # Завантаження чекпоінту Lightning
-        checkpoint = torch.load(model_path, map_location=DEVICE)
+        checkpoint = torch.load(model_path, map_location=DEVICE, weights_only=False)
         state_dict = checkpoint["state_dict"]
         
         # LightningModule додає префікс "model." до ключів, якщо модель збережена як self.model
-        # Видаляємо цей префікс, щоб завантажити в чистий smp.Unet
         new_state_dict = {}
         for k, v in state_dict.items():
             if k.startswith("model."):
@@ -115,7 +64,7 @@ def load_model(model_path):
         model.load_state_dict(new_state_dict)
     else:
         # Стандартне завантаження .pth
-        model.load_state_dict(torch.load(model_path, map_location=DEVICE))
+        model.load_state_dict(torch.load(model_path, map_location=DEVICE, weights_only=False))
 
     model.to(DEVICE)
     model.eval()
@@ -255,6 +204,33 @@ with tab2:
         m_col3.image(combined_mask, caption="Differences")
         combined = pos + neg
 
+        # # --- Screenshot Row ---
+        # st.write("---")
+        # st.write("### Comparison for Screenshot: Opening vs Reconstruction")
+        
+        # kernel_ss = 5
+        # kernel = np.ones((kernel_ss, kernel_ss), np.uint8)
+        # # Use the noisy combined mask as the base
+        # binary_combined = (iu.filter_thin(combined, thickness=2) * 255).astype(np.uint8)
+        # eroded = cv2.erode(binary_combined, kernel, iterations=1)
+
+        # # Row 1: Opening
+        # st.write("#### Morphological Opening: Raw -> Erosion -> Opening")
+        # c1, c2, c3 = st.columns(3)
+        # c1.image(binary_combined, caption="Raw")
+        # c2.image(eroded, caption=f"Erosion Step (Marker, kernel={kernel_ss})")
+        # res_open = iu.remove_noise_opening(iu.filter_thin(combined, thickness=2), kernel_size=kernel_ss)
+        # c3.image(res_open * 255, caption="Result: Opening")
+        
+        # # Row 2: Reconstruction
+        # st.write("#### Morphological Reconstruction: Raw -> Erosion -> Reconstruction")
+        # r1, r2, r3 = st.columns(3)
+        # r1.image(combined * 255, caption="Raw")
+        # r2.image(eroded, caption=f"Erosion Step (Marker, kernel={kernel_ss})")
+        # res_rec = iu.remove_noise_reconstruction(combined, kernel_size=kernel_ss, iterations=1)
+        # r3.image(res_rec * 255, caption="Result: Reconstruction")
+        # st.write("---")
+
         # --- Global auto-update switch ---
         auto_update = st.toggle("Execute", value=False)
 
@@ -280,7 +256,19 @@ with tab2:
                     res = iu.remove_noise_opening(pos, kernel_size=int(kernel_size_open))
                     elapsed_time_open = time.time() - start_time_open
                     st.image(res * 255, caption="")
-                    st.success(f"remove_noise_opening took {elapsed_time_open:.3f} s")
+                    st.success(f"remove_noise_opening pos took {elapsed_time_open:.3f} s")
+
+                    start_time_open = time.time()
+                    res = iu.remove_noise_opening(neg, kernel_size=int(kernel_size_open))
+                    elapsed_time_open = time.time() - start_time_open
+                    st.image(res * 255, caption="")
+                    st.success(f"remove_noise_opening neg took {elapsed_time_open:.3f} s")
+                    
+                    start_time_open = time.time()
+                    res = iu.remove_noise_opening(combined, kernel_size=int(kernel_size_open))
+                    elapsed_time_open = time.time() - start_time_open
+                    st.image(res * 255, caption="")
+                    st.success(f"remove_noise_opening combined took {elapsed_time_open:.3f} s")
 
         # --- remove_noise_reconstruction ---
         with f_col1.expander("remove_noise_reconstruction", expanded=True):
@@ -433,15 +421,177 @@ with tab3:
             color_result = colors[pred_mask.astype(int)]
 
             col_res1, col_res2, col_res3, col_res4 = st.columns(4)
-            col_res1.image(color_result, 
+            col_res2.image(color_result, 
                             caption=f"Predicted Defects (Multi-class)", 
                             clamp=True,
                             channels='RGB'
                             )
-            # col_res2.image(img1_np, caption=f"Input 1 (Test) ({img1_np.shape[1]}x{img1_np.shape[0]})")
+            col_res1.image(img1_np, caption=f"Input 1 (Test) ({img1_np.shape[1]}x{img1_np.shape[0]})")
+            
             
             # # Легенда
             # col_res2.markdown(cfg.get_legend_markdown(), unsafe_allow_html=True)
+
+            # MARK: Inference Benchmark & Profiling
+            st.write("---")
+            with st.expander("⚡ Inference Benchmark & Profiling", expanded=False):
+                st.markdown("""
+                This tool profiles the performance of the model by executing a series (batch) of channel preparations and inferences.
+                It measures CPU-bound image preparation and GPU/CPU-bound model execution separately.
+                """)
+                
+                col_bench_1, col_bench_2 = st.columns(2)
+                with col_bench_1:
+                    num_iters = st.number_input("Number of iterations", min_value=1, max_value=500, value=30, step=1, key="bench_num_iters")
+                with col_bench_2:
+                    num_warmup = st.number_input("Warmup iterations", min_value=0, max_value=50, value=5, step=1, key="bench_num_warmup")
+                
+                if st.button("Run Benchmark", key="run_inference_benchmark", type="primary"):
+                    import pandas as pd
+                    
+                    progress_bar = st.progress(0.0)
+                    status_text = st.empty()
+                    
+                    # Warmup iterations to initialize CUDA context, load weights, compile, etc.
+                    if num_warmup > 0:
+                        status_text.info(f"Running {num_warmup} warmup iterations...")
+                        for idx_warmup in range(num_warmup):
+                            # Warmup prep
+                            warmup_prep_data = prepare_multichannel_input(img1_np, img2_np, size=cfg.IMAGE_SIZE)
+                            warmup_image_tensor = torch.from_numpy(warmup_prep_data).float().permute(2, 0, 1).unsqueeze(0).to(DEVICE)
+                            # Warmup inference
+                            with torch.no_grad():
+                                _ = model(warmup_image_tensor)
+                                if DEVICE == "cuda":
+                                    torch.cuda.synchronize()
+                    
+                    prep_times = []
+                    inference_times = []
+                    
+                    status_text.info("Running benchmark iterations...")
+                    for idx_iter in range(num_iters):
+                        # Measure Preparation Time (channel prep + tensor creation + moving to device)
+                        start_prep = time.time()
+                        prep_data = prepare_multichannel_input(img1_np, img2_np, size=cfg.IMAGE_SIZE)
+                        image_tensor = torch.from_numpy(prep_data).float().permute(2, 0, 1)
+                        input_tensor = image_tensor.unsqueeze(0).to(DEVICE)
+                        if DEVICE == "cuda":
+                            torch.cuda.synchronize()
+                        end_prep = time.time()
+                        prep_times.append(end_prep - start_prep)
+                        
+                        # Measure Inference Time
+                        start_inf = time.time()
+                        with torch.no_grad():
+                            _ = model(input_tensor)
+                            if DEVICE == "cuda":
+                                torch.cuda.synchronize()
+                        end_inf = time.time()
+                        inference_times.append(end_inf - start_inf)
+                        
+                        progress_bar.progress((idx_iter + 1) / num_iters)
+                    
+                    status_text.success(f"Benchmark completed successfully! ({num_iters} iterations)")
+                    
+                    # Prepare Data
+                    df = pd.DataFrame({
+                        "Iteration": range(1, num_iters + 1),
+                        "Prep Time (ms)": [t * 1000 for t in prep_times],
+                        "Inference Time (ms)": [t * 1000 for t in inference_times],
+                    })
+                    df["Total Time (ms)"] = df["Prep Time (ms)"] + df["Inference Time (ms)"]
+                    
+                    # 1. Metric cards
+                    avg_prep = df["Prep Time (ms)"].mean()
+                    avg_inf = df["Inference Time (ms)"].mean()
+                    avg_total = df["Total Time (ms)"].mean()
+                    
+                    col_m1, col_m2, col_m3 = st.columns(3)
+                    col_m1.metric("Avg Prep Time", f"{avg_prep:.2f} ms")
+                    col_m2.metric("Avg Inference Time", f"{avg_inf:.2f} ms")
+                    col_m3.metric("Avg Total Time", f"{avg_total:.2f} ms")
+                    
+                    # 2. Charts
+                    st.write("### 📈 Time per Iteration")
+                    chart_df = df.set_index("Iteration")[["Prep Time (ms)", "Inference Time (ms)"]]
+                    st.line_chart(chart_df)
+                    
+                    # 3. Stats Table
+                    st.write("### 📊 Statistics")
+                    stats_df = pd.DataFrame({
+                        "Metric": ["Mean (Average)", "Min", "Max", "Std Dev"],
+                        "Prep Time (ms)": [
+                            df["Prep Time (ms)"].mean(),
+                            df["Prep Time (ms)"].min(),
+                            df["Prep Time (ms)"].max(),
+                            df["Prep Time (ms)"].std(),
+                        ],
+                        "Inference Time (ms)": [
+                            df["Inference Time (ms)"].mean(),
+                            df["Inference Time (ms)"].min(),
+                            df["Inference Time (ms)"].max(),
+                            df["Inference Time (ms)"].std(),
+                        ],
+                        "Total Time (ms)": [
+                            df["Total Time (ms)"].mean(),
+                            df["Total Time (ms)"].min(),
+                            df["Total Time (ms)"].max(),
+                            df["Total Time (ms)"].std(),
+                        ]
+                    })
+                    st.dataframe(stats_df.style.format({
+                        "Prep Time (ms)": "{:.2f}",
+                        "Inference Time (ms)": "{:.2f}",
+                        "Total Time (ms)": "{:.2f}",
+                    }), use_container_width=True)
+                    
+                    # 4. Detailed Data & Export
+                    with st.expander("Show Raw Iteration Logs", expanded=False):
+                        st.dataframe(df.style.format({
+                            "Prep Time (ms)": "{:.2f}",
+                            "Inference Time (ms)": "{:.2f}",
+                            "Total Time (ms)": "{:.2f}",
+                        }), use_container_width=True)
+                        
+                        # Generate Markdown Report
+                        import datetime
+                        timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                        
+                        md_report = f"""# Inference Benchmark & Profiling Report
+
+- **Date & Time:** {timestamp}
+- **Model File:** `{selected_model_file}`
+- **Device:** `{DEVICE}`
+- **Iterations:** {num_iters}
+- **Warmup Iterations:** {num_warmup}
+- **Image Size:** {cfg.IMAGE_SIZE}
+
+## Summary Metrics
+- **Average Channel Prep Time:** {avg_prep:.2f} ms
+- **Average Inference Time:** {avg_inf:.2f} ms
+- **Average Total Time:** {avg_total:.2f} ms
+
+## Statistics Table
+| Metric | Prep Time (ms) | Inference Time (ms) | Total Time (ms) |
+| :--- | :---: | :---: | :---: |
+| **Mean (Average)** | {df["Prep Time (ms)"].mean():.2f} | {df["Inference Time (ms)"].mean():.2f} | {df["Total Time (ms)"].mean():.2f} |
+| **Min** | {df["Prep Time (ms)"].min():.2f} | {df["Inference Time (ms)"].min():.2f} | {df["Total Time (ms)"].min():.2f} |
+| **Max** | {df["Prep Time (ms)"].max():.2f} | {df["Inference Time (ms)"].max():.2f} | {df["Total Time (ms)"].max():.2f} |
+| **Std Dev** | {df["Prep Time (ms)"].std():.2f} | {df["Inference Time (ms)"].std():.2f} | {df["Total Time (ms)"].std():.2f} |
+
+## Detailed Iteration Log
+| Iteration | Prep Time (ms) | Inference Time (ms) | Total Time (ms) |
+| :---: | :---: | :---: | :---: |
+"""
+                        for idx_row, row in df.iterrows():
+                            md_report += f"| {int(row['Iteration'])} | {row['Prep Time (ms)']:.2f} | {row['Inference Time (ms)']:.2f} | {row['Total Time (ms)']:.2f} |\n"
+                        
+                        st.download_button(
+                            label="Download Markdown Report (.md)",
+                            data=md_report.encode('utf-8'),
+                            file_name=f"inference_benchmark_report_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.md",
+                            mime="text/markdown",
+                        )
 
 
 # MARK: Tab 4
@@ -483,6 +633,42 @@ with tab4:
                         status_text.text(f"Processing {idx + 1}/{total_files}...")
                 status_text.success(f"✅ Successfully saved {saved_count} masks to {output_dir}")
 
+            # MARK: TEST
+            if st.button("Analyze Existing Masks"):
+                mask_files = []
+                for root, dirs, files in os.walk(output_dir):
+                    for f in files:
+                        if f.endswith("_mask.png"):
+                            mask_files.append(os.path.join(root, f))
+                
+                if not mask_files:
+                    st.warning(f"No masks found in {output_dir}")
+                else:
+                    all_unique_classes = set()
+                    with st.spinner(f"Analyzing {len(mask_files)} masks..."):
+                        for mf in mask_files:
+                            m = cv2.imread(mf, cv2.IMREAD_GRAYSCALE)
+                            if m is not None:
+                                unique = np.unique(m)
+                                all_unique_classes.update(unique)
+                    
+                    sorted_classes = sorted(list(all_unique_classes))
+                    st.success(f"Analysis complete. Found {len(mask_files)} mask files.")
+                    st.write(f"**Unique class indices found in masks:** `{sorted_classes}`")
+                    
+                    present_names = []
+                    for c in sorted_classes:
+                        name = cfg.DEFECT_CLASSES.get(c, ("Unknown",))[0]
+                        present_names.append(f"{c}: {name}")
+                    
+                    st.write(f"**Corresponding names (per current config):**")
+                    st.write(", ".join(present_names))
+                    
+                    if 5 in sorted_classes or 6 in sorted_classes:
+                        st.info("💡 Your masks already contain 6-class data (indices 5/6 found).")
+                    else:
+                        st.warning("⚠️ Your masks ONLY contain classes up to 4. You should REGENERATE them to use all 6 types.")
+
     if (img1 and img2):
         # Preview for selected samples (if any)
         if input_source == "Dataset" and 'selected_keys' in locals() and selected_keys:
@@ -521,11 +707,17 @@ with tab4:
                     vis_mask = colors[mask_g.astype(int)]
 
                     c1, c2, c3, c4 = st.columns(4)
+                    c11, c21, c31, c41 = st.columns(4)
 
                     # c1.image(test_img_g, caption=f"Test Image {test_filename}", )
                     c1.image(temp_img_g, caption=f"Ref Image {temp_filename}", )
                     c2.image(test_img_g_bgr, caption=f"Test Image {test_filename}")
                     c3.image(vis_mask, caption="Generated Mask", )
+
+                    # c11.image(temp_img_g, caption=f"Ref Image", )
+                    # c21.image(test_img_g, caption=f"Test Image")
+                    # c31.image(test_img_g_bgr, caption="Bounding Box", )
+                    # c41.image(vis_mask, caption="Segmentation Mask", )
 
                     test_img_rgb = cv2.cvtColor(test_img_g, cv2.COLOR_GRAY2RGB)
                     overlay = cv2.addWeighted(test_img_rgb, 0.2, vis_mask, 0.8, 0)

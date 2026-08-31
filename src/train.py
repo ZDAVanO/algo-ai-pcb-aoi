@@ -1,3 +1,5 @@
+import os
+import shutil
 import torch
 from torch.utils.data import Dataset, DataLoader, random_split
 import segmentation_models_pytorch as smp
@@ -10,6 +12,8 @@ import torchmetrics
 import config as cfg
 from datasets import DeepPCBDataset
 from model_setup import create_unet_model, get_train_augmentations
+from resource_monitor import ResourceMonitorCallback
+
 
 
 
@@ -26,18 +30,18 @@ class PCBModel(L.LightningModule):
         # Model initialization
         self.model = create_unet_model()
 
-
-        # Loss function
+        # Loss function: Dice
         self.loss_fn = smp.losses.DiceLoss(mode='multiclass', from_logits=True)
 
-        # # DiceLoss + CrossEntropyLoss often gives better results
-        # dice_loss = smp.losses.DiceLoss(mode='multiclass', from_logits=True)
-        # ce_loss = torch.nn.CrossEntropyLoss()
+        # # Loss function: Dice + CrossEntropy
+        # # CrossEntropy допомагає швидше стартувати, а Dice краще працює з межами об'єктів
+        # self.dice_loss = smp.losses.DiceLoss(mode='multiclass', from_logits=True)
+        # self.ce_loss = torch.nn.CrossEntropyLoss()
 
-        # def loss_fn(outputs, masks):
-        #     return dice_loss(outputs, masks) + ce_loss(outputs, masks)
+        # def combined_loss(outputs, masks):
+        #     return self.dice_loss(outputs, masks) + self.ce_loss(outputs, masks)
 
-        # self.loss_fn = loss_fn
+        # self.loss_fn = combined_loss
 
 
         # IoU Metric (Jaccard Index)
@@ -130,42 +134,23 @@ class PCBModel(L.LightningModule):
 
 
 
-        # Calculate sizes: 80% for training, 20% for validation
-        train_size = int(0.1005 * len(all_samples)) # 0.1005 0.8
-        val_size = len(all_samples) - train_size
-        # train_size = min(cfg.MAX_SAMPLES, len(all_samples))
-        # val_size = len(all_samples) - train_size
-        
+        # Explicitly set subset sizes from config
+        train_size = min(cfg.TRAIN_SAMPLES, len(all_samples))
+        val_size = min(cfg.VAL_SAMPLES, len(all_samples) - train_size)
+
+        # Ensure we have enough samples
+        total_needed = train_size + val_size
+        if total_needed > len(all_samples):
+            raise ValueError(f"Requested {total_needed} samples (train={train_size}, val={val_size}), but only {len(all_samples)} available.")
 
         # Generate random indices for splitting
         generator = torch.Generator().manual_seed(42)
-        train_subset, val_subset = random_split(range(len(all_samples)), 
-                                                [train_size, val_size], 
-                                                generator=generator)
-        
-        # Extract samples by indices
-        train_samples = [all_samples[i] for i in train_subset.indices]
-        val_samples = [all_samples[i] for i in val_subset.indices]
+        indices = torch.randperm(len(all_samples), generator=generator).tolist()
+        train_indices = indices[:train_size]
+        val_indices = indices[train_size:train_size+val_size]
 
-
-
-        # # Explicitly set subset sizes
-        # train_size = 150
-        # val_size = 300
-
-        # # Ensure we don't exceed the number of available samples
-        # total_needed = train_size + val_size
-        # if total_needed > len(all_samples):
-        #     raise ValueError(f"Requested {total_needed} samples, but only {len(all_samples)} available.")
-
-        # # Generate random indices for splitting
-        # generator = torch.Generator().manual_seed(42)
-        # indices = torch.randperm(len(all_samples), generator=generator).tolist()
-        # train_indices = indices[:train_size]
-        # val_indices = indices[train_size:train_size+val_size]
-
-        # train_samples = [all_samples[i] for i in train_indices]
-        # val_samples = [all_samples[i] for i in val_indices]
+        train_samples = [all_samples[i] for i in train_indices]
+        val_samples = [all_samples[i] for i in val_indices]
 
 
 
@@ -197,6 +182,14 @@ class PCBModel(L.LightningModule):
 
 # MARK: train
 def train():
+    # Clear cache if requested in config
+    if cfg.CLEAR_CACHE_ON_START and os.path.exists(cfg.CACHE_DIR):
+        print(f"Clearing cache directory: {cfg.CACHE_DIR}...")
+        try:
+            shutil.rmtree(cfg.CACHE_DIR)
+            print("Cache cleared successfully.")
+        except Exception as e:
+            print(f"Error clearing cache: {e}")
 
     torch.set_float32_matmul_precision('medium') # Optimize matrix multiplication precision
 
@@ -230,12 +223,15 @@ def train():
         mode="max"
     )
 
-    # 3. Initialize the Trainer
+    # 3. Resource & Performance Monitor
+    resource_monitor = ResourceMonitorCallback()
+
+    # 4. Initialize the Trainer
     trainer = L.Trainer(
         max_epochs=cfg.MAX_EPOCHS,
         accelerator="auto", # "auto" will automatically find CUDA (or CPU)
         devices=1,
-        callbacks=[checkpoint_callback, early_stop_callback],
+        callbacks=[checkpoint_callback, early_stop_callback, resource_monitor],
         precision="16-mixed",  # Use mixed precision for faster training on compatible GPUs
         
         logger=pcb_logger,

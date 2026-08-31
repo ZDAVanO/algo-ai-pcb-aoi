@@ -6,12 +6,13 @@ import datetime
 DATASET_IMAGE_EXTENSION = "png"  # Format of dataset images: 'jpg' or 'png'
 DeepPCB_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB\PCBData"
 DeepPCB_MASKS_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB\PCBData\masks"
-MAX_SAMPLES = 150
+TRAIN_SAMPLES = 250
+VAL_SAMPLES = 250
 
 # --- Model settings ---
 IMAGE_SIZE = (640, 640)  # (width, height)
 # IMAGE_SIZE = (320, 320)
-IN_CHANNELS = 6          # Number of input channels for the model
+IN_CHANNELS = 4          # Number of input channels for the model (Test, Ref, DiffLost, DiffAdded)
 ENCODER_NAME = "resnet18"  # Encoder for segmentation model
 
 # --- Training settings ---
@@ -22,48 +23,54 @@ LR = 0.0001
 # --- Checkpoint settings ---
 CHECKPOINTS_DIR = "checkpoints"
 
+# --- Cache settings ---
+USE_CACHE = True
+CACHE_DIR = "data_cache"  # Directory to store precomputed multichannel inputs
+CACHE_VERSION = 1         # Change this if you modify logic in input_builder.py
+CLEAR_CACHE_ON_START = True  # If True, deletes CACHE_DIR before training starts
+
 
 # MARK: get_experiment_name
 def get_experiment_name():
     now = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M")
     return (
-        f"{now}-unet-enc={ENCODER_NAME}"
+        f"rm-{now}-unet-enc={ENCODER_NAME}"
         f"_ic={IN_CHANNELS}"
         f"_bs={BATCH_SIZE}"
         f"_lr={LR}"
-        f"_ds={MAX_SAMPLES}"
+        f"_ts={TRAIN_SAMPLES}"
+        f"_vs={VAL_SAMPLES}"
     )
 
 
 
 # DEFECT_CLASSES = {
 #     0: ("Background", (0, 0, 0)),
-#     1: ("Open", (255, 0, 0)),
-#     2: ("Short", (0, 255, 0)),
-#     3: ("Mouse bite", (0, 0, 255)),
-#     4: ("Spur", (255, 255, 0)),
-#     5: ("Copper", (0, 255, 255)),
-#     6: ("Pin-hole", (255, 0, 255))
+#     1: ("Open", (255, 0, 0)),            # Critical Missing
+#     2: ("Short", (0, 255, 0)),           # Critical Excess
+#     3: ("Excess Copper", (255, 255, 0)), # Spur, Copper
+#     4: ("Missing Copper", (0, 0, 255))   # Mouse bite, Pin-hole
 # }
 
-# Updated classes: Open, Short, Excess, Missing
 DEFECT_CLASSES = {
     0: ("Background", (0, 0, 0)),
-    1: ("Open", (255, 0, 0)),            # Critical Missing
-    2: ("Short", (0, 255, 0)),           # Critical Excess
-    3: ("Excess Copper", (255, 255, 0)), # Spur, Copper
-    4: ("Missing Copper", (0, 0, 255))   # Mouse bite, Pin-hole
+    1: ("Open", (255, 0, 0)),
+    2: ("Short", (0, 255, 0)),
+    3: ("Mouse bite", (0, 0, 255)),
+    4: ("Spur", (255, 255, 0)),
+    5: ("Copper", (0, 255, 255)),
+    6: ("Pin-hole", (255, 0, 255))
 }
 
-# Mapping from DeepPCB dataset classes (1-6) to our classes (1-4)
-# Old: 1:Open, 2:Short, 3:Mouse bite, 4:Spur, 5:Copper, 6:Pin-hole
+# Mapping from DeepPCB dataset classes (1-6) to our classes (1-6)
+# 1:Open, 2:Short, 3:Mouse bite, 4:Spur, 5:Copper, 6:Pin-hole
 DATASET_CLASS_MAPPING = {
-    1: 1, # Open -> Open
-    2: 2, # Short -> Short
-    3: 4, # Mouse bite -> Missing
-    4: 3, # Spur -> Excess
-    5: 3, # Copper -> Excess
-    6: 4  # Pin-hole -> Missing
+    1: 1, # Open
+    2: 2, # Short
+    3: 3, # Mouse bite
+    4: 4, # Spur
+    5: 5, # Copper
+    6: 6  # Pin-hole
 }
 
 def get_color_palette():

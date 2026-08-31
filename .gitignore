@@ -186,3 +186,5 @@ cython_debug/
 /*.pth
 /checkpoints
 /lightning_logs
+/data_cache
+/lightning_logs_ntry

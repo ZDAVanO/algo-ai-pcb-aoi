@@ -3,6 +3,8 @@ import numpy as np
 from scipy.ndimage import label
 from scipy.signal import convolve2d
 from skimage.morphology import skeletonize as sk_skeletonize, medial_axis
+import sknw
+import networkx as nx
 
 
 # MARK: ImageUtils
@@ -301,6 +303,57 @@ class ImageUtils:
         return c_diff_clean
 
 
-
+    # MARK: local_correlation_analysis
+    @staticmethod
+    def local_correlation_analysis(img1: np.ndarray, img2: np.ndarray, win_size: int = 9, search_range: int = 2) -> np.ndarray:
+        """
+        Computes a local correlation map between two images, robust to small shifts.
+        Uses a stabilized local NCC formula to avoid noise in flat areas.
+        """
+        # Ensure float32 and [0, 1] range
+        f1 = img1.astype(np.float32) / 255.0 if img1.max() > 1.0 else img1.astype(np.float32)
+        f2 = img2.astype(np.float32) / 255.0 if img2.max() > 1.0 else img2.astype(np.float32)
+        
+        # Stability constants (prevent division by zero and noisy results in flat areas)
+        C = 1e-3 
+        
+        # Precompute stats for img1
+        mu1 = cv2.blur(f1, (win_size, win_size))
+        mu11 = cv2.blur(f1*f1, (win_size, win_size))
+        sig1 = np.sqrt(np.maximum(0, mu11 - mu1*mu1))
+        
+        # Precompute stats for img2 (base)
+        mu2_all = cv2.blur(f2, (win_size, win_size))
+        mu22_all = cv2.blur(f2*f2, (win_size, win_size))
+        
+        h, w = f1.shape
+        best_corr = np.zeros((h, w), dtype=np.float32)
+        
+        for dy in range(-search_range, search_range + 1):
+            for dx in range(-search_range, search_range + 1):
+                M = np.float32([[1, 0, dx], [0, 1, dy]])
+                
+                # Instead of re-blurring shifted image, we shift the blurred image
+                # mu2 and mu22 are invariant to shift then blur vs blur then shift (mostly, except edges)
+                mu2 = cv2.warpAffine(mu2_all, M, (w, h), borderMode=cv2.BORDER_REPLICATE)
+                mu22 = cv2.warpAffine(mu22_all, M, (w, h), borderMode=cv2.BORDER_REPLICATE)
+                
+                # f2_s is still needed for the joint stat mu12
+                f2_s = cv2.warpAffine(f2, M, (w, h), borderMode=cv2.BORDER_REPLICATE)
+                mu12 = cv2.blur(f1*f2_s, (win_size, win_size))
+                
+                sig2 = np.sqrt(np.maximum(0, mu22 - mu2*mu2))
+                
+                # Robust Normalized Cross-Correlation
+                cov = mu12 - mu1*mu2
+                corr = (cov + C) / (sig1 * sig2 + C)
+                
+                # Mean similarity factor
+                mean_sim = (2 * mu1 * mu2 + C) / (mu1**2 + mu2**2 + C)
+                
+                combined_sim = np.clip(corr * mean_sim, 0, 1.0)
+                best_corr = np.maximum(best_corr, combined_sim)
+                
+        return 1.0 - best_corr
 
 

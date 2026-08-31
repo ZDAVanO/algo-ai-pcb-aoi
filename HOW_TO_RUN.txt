@@ -1,0 +1,1 @@
+uv run streamlit run src/main_st.py

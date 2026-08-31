@@ -48,7 +48,7 @@ setuptools==80.9.0
 shellingham==1.5.4
 six==1.17.0
 smmap==5.0.2
-streamlit==1.51.0
+streamlit
 sympy==1.14.0
 tenacity==9.1.2
 tifffile==2025.10.16
