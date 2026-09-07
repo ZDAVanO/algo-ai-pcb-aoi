@@ -1,11 +1,14 @@
 import numpy as np
 import datetime
+import os
+from pathlib import Path
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 # --- Dataset settings ---
 DATASET_IMAGE_EXTENSION = "png"  # Format of dataset images: 'jpg' or 'png'
-DeepPCB_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB\PCBData"
-DeepPCB_MASKS_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB\PCBData\masks"
+DeepPCB_DIR = str(PROJECT_ROOT / "data" / "DeepPCB" / "PCBData")
+DeepPCB_MASKS_DIR = str(PROJECT_ROOT / "data" / "DeepPCB" / "PCBData" / "masks")
 TRAIN_SAMPLES = 250
 VAL_SAMPLES = 250
 

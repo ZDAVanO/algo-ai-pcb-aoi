@@ -6,9 +6,10 @@ import shutil
 import streamlit as st
 
 # Default paths
-DEFAULT_ROOT_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB\PCBData"
-DEFAULT_JPG2PNG_DIR = r"C:\Vault\GitHub\algo-ai-pcb-aoi\data\DeepPCB\PCBData\jpg2png"
-DEFAULT_TOOL_PATH = r"C:\Vault\GitHub\algo-ai-pcb-aoi\tools\jpeg2png_1.02_x64.exe"
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_ROOT_DIR = os.path.join(PROJECT_ROOT, "data", "DeepPCB", "PCBData")
+DEFAULT_JPG2PNG_DIR = os.path.join(PROJECT_ROOT, "data", "DeepPCB", "PCBData", "jpg2png")
+DEFAULT_TOOL_PATH = os.path.join(PROJECT_ROOT, "tools", "jpeg2png_1.02_x64.exe")
 
 st.set_page_config(
     page_title="JPG to PNG Converter",
