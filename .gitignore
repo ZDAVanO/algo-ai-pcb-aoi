@@ -188,3 +188,5 @@ cython_debug/
 /lightning_logs
 /data_cache
 /lightning_logs_ntry
+/archive
+/experiments
