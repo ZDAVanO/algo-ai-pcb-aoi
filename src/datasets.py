@@ -70,8 +70,8 @@ class DeepPCBDataset(Dataset):
         sample = self.samples[idx]
         sample_id = sample['id']
         
-        # Unique cache path based on sample ID, size, channels and version
-        cache_filename = f"{sample_id}_{cfg.IMAGE_SIZE[0]}x{cfg.IMAGE_SIZE[1]}_c{cfg.IN_CHANNELS}_v{cfg.CACHE_VERSION}.npy"
+        # Unique cache path based on sample ID, size, active experiment preset and version
+        cache_filename = f"{sample_id}_{cfg.IMAGE_SIZE[0]}x{cfg.IMAGE_SIZE[1]}_{cfg.ACTIVE_EXPERIMENT}_v{cfg.CACHE_VERSION}.npy"
         cache_path = os.path.join(cfg.CACHE_DIR, cache_filename)
 
         combined_np = None
@@ -91,10 +91,13 @@ class DeepPCBDataset(Dataset):
             test_img = cv2.imread(sample['test_path'], cv2.IMREAD_GRAYSCALE)
             ref_img = cv2.imread(sample['temp_path'], cv2.IMREAD_GRAYSCALE)
             
-            # Підготовка входу
-            combined_np = prepare_multichannel_input(test_img, 
-                                                     ref_img, 
-                                                     size=cfg.IMAGE_SIZE)
+            # Підготовка входу згідно з активним експериментом
+            combined_np = prepare_multichannel_input(
+                test_img, 
+                ref_img, 
+                size=cfg.IMAGE_SIZE,
+                channel_names=cfg.ACTIVE_CHANNELS,
+            )
             
             # Save to cache if enabled
             if cfg.USE_CACHE:
@@ -111,9 +114,8 @@ class DeepPCBDataset(Dataset):
         if actual_channels != cfg.IN_CHANNELS:
             raise ValueError(
                 f"\n[!] CHANNEL MISMATCH ERROR:\n"
-                f"Your input_builder.py produced {actual_channels} channels,\n"
-                f"but config.IN_CHANNELS is set to {cfg.IN_CHANNELS}.\n"
-                f"Please update IN_CHANNELS in src/config.py to {actual_channels}.\n"
+                f"Input produced {actual_channels} channels, but active experiment '{cfg.ACTIVE_EXPERIMENT}' "
+                f"expects {cfg.IN_CHANNELS} channels: {cfg.ACTIVE_CHANNELS}.\n"
             )
 
         mask_img = None

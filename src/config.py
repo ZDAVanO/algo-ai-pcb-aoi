@@ -12,10 +12,40 @@ DeepPCB_MASKS_DIR = str(PROJECT_ROOT / "data" / "DeepPCB" / "PCBData" / "masks")
 TRAIN_SAMPLES = 250
 VAL_SAMPLES = 250
 
+# --- Experiment Presets (Registry for Ablation Study) ---
+EXPERIMENT_PRESETS = {
+    # 2 channels (End-to-End Baseline: raw test and reference images)
+    "exp_2ch_baseline":  ["test", "ref"],
+
+    # 3 channels (Attention / anomaly hints)
+    "exp_3ch_diff":      ["test", "ref", "diff_clean"],
+    "exp_3ch_lca":       ["test", "ref", "lca"],
+
+    # 4 channels (Semantic defect separation: missing vs added copper with LCA)
+    "exp_4ch_lca_diff":  ["test", "ref", "diff_lost_lca", "diff_added_lca"],
+
+    # 5 channels (Geometric / structural context)
+    "exp_5ch_edges":     ["test", "ref", "diff_lost_lca", "diff_added_lca", "edges_mask"],
+    "exp_5ch_skel":      ["test", "ref", "diff_lost_lca", "diff_added_lca", "skel_ref"],
+}
+
+# Active experiment selection
+ACTIVE_EXPERIMENT = "exp_4ch_lca_diff"
+ACTIVE_CHANNELS = EXPERIMENT_PRESETS[ACTIVE_EXPERIMENT]
+
+def set_active_experiment(name: str):
+    """Dynamically switch active experiment preset and update channel count."""
+    global ACTIVE_EXPERIMENT, ACTIVE_CHANNELS, IN_CHANNELS
+    if name not in EXPERIMENT_PRESETS:
+        raise ValueError(f"Unknown experiment preset '{name}'. Available: {list(EXPERIMENT_PRESETS.keys())}")
+    ACTIVE_EXPERIMENT = name
+    ACTIVE_CHANNELS = EXPERIMENT_PRESETS[name]
+    IN_CHANNELS = len(ACTIVE_CHANNELS)
+
 # --- Model settings ---
 IMAGE_SIZE = (640, 640)  # (width, height)
 # IMAGE_SIZE = (320, 320)
-IN_CHANNELS = 4          # Number of input channels for the model (Test, Ref, DiffLost, DiffAdded)
+IN_CHANNELS = len(ACTIVE_CHANNELS)  # Automatically derived from active experiment
 ENCODER_NAME = "resnet18"  # Encoder for segmentation model
 
 # --- Training settings ---
@@ -29,15 +59,25 @@ CHECKPOINTS_DIR = "checkpoints"
 # --- Cache settings ---
 USE_CACHE = True
 CACHE_DIR = "data_cache"  # Directory to store precomputed multichannel inputs
-CACHE_VERSION = 1         # Change this if you modify logic in input_builder.py
+CACHE_VERSION = 2         # Updated version for declarative presets
 CLEAR_CACHE_ON_START = True  # If True, deletes CACHE_DIR before training starts
+
+
+# Seed setting for reproducible runs
+RANDOM_SEED = None
+
+def set_seed(seed: int):
+    global RANDOM_SEED
+    RANDOM_SEED = seed
 
 
 # MARK: get_experiment_name
 def get_experiment_name():
     now = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M")
+    seed_str = f"_seed={RANDOM_SEED}" if RANDOM_SEED is not None else ""
     return (
-        f"rm-{now}-unet-enc={ENCODER_NAME}"
+        f"rm-{now}-{ACTIVE_EXPERIMENT}{seed_str}"
+        f"-enc={ENCODER_NAME}"
         f"_ic={IN_CHANNELS}"
         f"_bs={BATCH_SIZE}"
         f"_lr={LR}"

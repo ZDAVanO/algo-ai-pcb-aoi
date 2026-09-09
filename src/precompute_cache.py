@@ -32,7 +32,7 @@ def main():
     for i in tqdm(range(len(dataset))):
         sample = dataset.samples[i]
         sample_id = sample['id']
-        cache_filename = f"{sample_id}_{cfg.IMAGE_SIZE[0]}x{cfg.IMAGE_SIZE[1]}_c{cfg.IN_CHANNELS}_v{cfg.CACHE_VERSION}.npy"
+        cache_filename = f"{sample_id}_{cfg.IMAGE_SIZE[0]}x{cfg.IMAGE_SIZE[1]}_{cfg.ACTIVE_EXPERIMENT}_v{cfg.CACHE_VERSION}.npy"
         cache_path = os.path.join(cfg.CACHE_DIR, cache_filename)
 
         if os.path.exists(cache_path):

@@ -198,13 +198,15 @@ def train():
 
     pcb_logger = TensorBoardLogger(
         save_dir="lightning_logs",
-        name=cfg.get_experiment_name(),
-        # version=os.path.basename(cfg.DeepPCB_DIR),
+        name=cfg.ACTIVE_EXPERIMENT,
+        version=cfg.get_experiment_name(),
     )
 
-    # 2. Configure checkpoints (auto-saving)
+    # 2. Configure checkpoints (auto-saving into experiment subfolder)
+    exp_checkpoints_dir = os.path.join(cfg.CHECKPOINTS_DIR, cfg.ACTIVE_EXPERIMENT)
+    os.makedirs(exp_checkpoints_dir, exist_ok=True)
     checkpoint_callback = ModelCheckpoint(
-        dirpath=cfg.CHECKPOINTS_DIR,
+        dirpath=exp_checkpoints_dir,
         filename=(
             f"{cfg.get_experiment_name()}"
             f"-{{epoch:02d}}-{{val_iou:.3f}}"
@@ -224,7 +226,10 @@ def train():
     )
 
     # 3. Resource & Performance Monitor
-    resource_monitor = ResourceMonitorCallback()
+    os.makedirs("experiments", exist_ok=True)
+    resource_monitor = ResourceMonitorCallback(
+        output_file=os.path.join("experiments", f"metrics_{cfg.ACTIVE_EXPERIMENT}.json")
+    )
 
     # 4. Initialize the Trainer
     trainer = L.Trainer(
@@ -238,7 +243,7 @@ def train():
         # log_every_n_steps=1 # Uncomment if the dataset is small to see logs more frequently
     )
 
-    print("Starting training with PyTorch Lightning...")
+    print(f"Starting training for '{cfg.ACTIVE_EXPERIMENT}' ({cfg.IN_CHANNELS} channels: {cfg.ACTIVE_CHANNELS})...")
 
     # 4. Start training with a single command
     trainer.fit(model)
@@ -249,7 +254,32 @@ def train():
 
 # MARK: Main
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Train PCB defect segmentation model")
+    parser.add_argument(
+        "--experiment",
+        type=str,
+        default=None,
+        choices=list(cfg.EXPERIMENT_PRESETS.keys()),
+        help=f"Experiment preset to run. Choices: {list(cfg.EXPERIMENT_PRESETS.keys())}",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Random seed for reproducibility across runs",
+    )
+    args = parser.parse_args()
+
+    if args.experiment:
+        cfg.set_active_experiment(args.experiment)
+    if args.seed is not None:
+        cfg.set_seed(args.seed)
+        L.seed_everything(args.seed, workers=True)
+
     train()
+
 
 
 

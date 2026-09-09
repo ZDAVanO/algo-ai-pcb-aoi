@@ -84,6 +84,14 @@ with st.sidebar:
                               # type="primary"
                               )
 
+    # Experiment Preset Selection
+    exp_options = list(cfg.EXPERIMENT_PRESETS.keys())
+    default_idx = exp_options.index(cfg.ACTIVE_EXPERIMENT) if cfg.ACTIVE_EXPERIMENT in exp_options else 0
+    selected_exp = st.selectbox("Experiment Preset", exp_options, index=default_idx)
+    if selected_exp != cfg.ACTIVE_EXPERIMENT:
+        cfg.set_active_experiment(selected_exp)
+    st.caption(f"Channels ({cfg.IN_CHANNELS}): `{' + '.join(cfg.ACTIVE_CHANNELS)}`")
+
     # Input Source Selection
     input_source = st.radio("Input Source", ["Upload", "Dataset"], index=1)
 
@@ -370,8 +378,10 @@ with tab3:
                 idx = i + j
                 if idx < num_channels:
                     ch_img = channels_data[idx]
+                    ch_name = cfg.ACTIVE_CHANNELS[idx] if idx < len(cfg.ACTIVE_CHANNELS) else ""
+                    caption_str = f"Channel {idx}: {ch_name}" if ch_name else f"Channel {idx}"
                     cols[j].image(ch_img, 
-                                caption=f"Channel {idx}", 
+                                caption=caption_str, 
                                 width="stretch",
                                 )
 
@@ -386,9 +396,9 @@ with tab3:
         if os.path.exists('.'):
             model_files.extend([f for f in os.listdir('.') if f.endswith('.pth')])
             
-        # 2. Нові .ckpt файли в папці checkpoints
+        # 2. Нові .ckpt файли в папці checkpoints (включно з підпапками експериментів)
         if os.path.exists(cfg.CHECKPOINTS_DIR):
-            ckpt_files = [os.path.join(cfg.CHECKPOINTS_DIR, f) for f in os.listdir(cfg.CHECKPOINTS_DIR) if f.endswith('.ckpt')]
+            ckpt_files = sorted(glob.glob(os.path.join(cfg.CHECKPOINTS_DIR, "**", "*.ckpt"), recursive=True))
             model_files.extend(ckpt_files)
 
         selected_model_file = st.selectbox("Select Model", ["None"] + model_files)
