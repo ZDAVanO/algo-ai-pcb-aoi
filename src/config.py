@@ -20,6 +20,7 @@ EXPERIMENT_PRESETS = {
     # 3 channels (Attention / anomaly hints)
     "exp_3ch_diff":      ["test", "ref", "diff_clean"],
     "exp_3ch_lca":       ["test", "ref", "lca"],
+    "exp_3ch_diff_lca":  ["test", "ref", "diff_lca"],
 
     # 4 channels (Semantic defect separation: missing vs added copper with LCA)
     "exp_4ch_lca_diff":  ["test", "ref", "diff_lost_lca", "diff_added_lca"],
@@ -29,8 +30,10 @@ EXPERIMENT_PRESETS = {
     "exp_5ch_skel":      ["test", "ref", "diff_lost_lca", "diff_added_lca", "skel_ref"],
 }
 
-# Active experiment selection
-ACTIVE_EXPERIMENT = "exp_4ch_lca_diff"
+# Active experiment selection (supports environment variable for multiprocess worker safety)
+ACTIVE_EXPERIMENT = os.environ.get("PCB_ACTIVE_EXPERIMENT", "exp_4ch_lca_diff")
+if ACTIVE_EXPERIMENT not in EXPERIMENT_PRESETS:
+    ACTIVE_EXPERIMENT = "exp_4ch_lca_diff"
 ACTIVE_CHANNELS = EXPERIMENT_PRESETS[ACTIVE_EXPERIMENT]
 
 def set_active_experiment(name: str):
@@ -39,6 +42,7 @@ def set_active_experiment(name: str):
     if name not in EXPERIMENT_PRESETS:
         raise ValueError(f"Unknown experiment preset '{name}'. Available: {list(EXPERIMENT_PRESETS.keys())}")
     ACTIVE_EXPERIMENT = name
+    os.environ["PCB_ACTIVE_EXPERIMENT"] = name
     ACTIVE_CHANNELS = EXPERIMENT_PRESETS[name]
     IN_CHANNELS = len(ACTIVE_CHANNELS)
 
@@ -60,7 +64,7 @@ CHECKPOINTS_DIR = "checkpoints"
 USE_CACHE = True
 CACHE_DIR = "data_cache"  # Directory to store precomputed multichannel inputs
 CACHE_VERSION = 2         # Updated version for declarative presets
-CLEAR_CACHE_ON_START = True  # If True, deletes CACHE_DIR before training starts
+CLEAR_CACHE_ON_START = False  # Keep precomputed cache between training runs
 
 
 # Seed setting for reproducible runs

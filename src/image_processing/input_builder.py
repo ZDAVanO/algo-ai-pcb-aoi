@@ -3,25 +3,7 @@ import numpy as np
 import config as cfg
 from .ImageUtils import ImageUtils as iu
 
-# Available channel names that can be used in experiment presets
-AVAILABLE_CHANNELS = [
-    "test",
-    "ref",
-    "edges_mask",
-    "diff_clean",
-    "diff_lost",
-    "diff_added",
-    "diff_pos",
-    "diff_neg",
-    "lca_raw",
-    "lca",
-    "diff_lost_lca",
-    "diff_added_lca",
-    "dist_ref",
-    "dist_test",
-    "skel_test",
-    "skel_ref",
-]
+# Dynamic channel registry (populated automatically from PCBFeatureBuilder properties)
 
 
 # MARK: PCBFeatureBuilder
@@ -192,6 +174,14 @@ class PCBFeatureBuilder:
             self._cache["diff_added_lca"] = iu.remove_noise_opening(gated, kernel_size=3).astype(np.float32)
         return self._cache["diff_added_lca"]
 
+    # 10b. Combined LCA difference (both lost and added copper fused into a single clean anomaly channel)
+    @property
+    def diff_lca(self) -> np.ndarray:
+        if "diff_lca" not in self._cache:
+            combined = np.clip(self.diff_lost_lca + self.diff_added_lca, 0.0, 1.0)
+            self._cache["diff_lca"] = combined.astype(np.float32)
+        return self._cache["diff_lca"]
+
     # 11. Skeleton of test image
     @property
     def skel_test(self) -> np.ndarray:
@@ -208,6 +198,20 @@ class PCBFeatureBuilder:
             self._cache["skel_ref"] = skel_dict["skeleton"].astype(np.float32)
         return self._cache["skel_ref"]
 
+    @classmethod
+    def get_available_channels(cls) -> list[str]:
+        """Dynamically discovers all public channel properties defined on PCBFeatureBuilder."""
+        excluded = {"img_test_norm", "img_ref_norm", "edges_mask_uint8", "lca_mask_dilated", "available_channels"}
+        return [
+            name for name, val in cls.__dict__.items()
+            if isinstance(val, property) and not name.startswith("_") and name not in excluded
+        ]
+
+    @property
+    def available_channels(self) -> list[str]:
+        """Convenience property returning all available channel names."""
+        return self.get_available_channels()
+
     def get_channel(self, name: str) -> np.ndarray:
         name = name.lower().strip()
         if hasattr(self, name):
@@ -215,12 +219,17 @@ class PCBFeatureBuilder:
             assert channel.max() <= 1.0, f"Channel '{name}' max value {channel.max()} exceeds 1.0"
             return channel
         raise ValueError(
-            f"Unknown channel name: '{name}'. Available channels: {AVAILABLE_CHANNELS}"
+            f"Unknown channel name: '{name}'. Available channels: {self.available_channels}"
         )
 
     def build(self, channel_names: list[str]) -> np.ndarray:
         channels = [self.get_channel(ch) for ch in channel_names]
         return np.stack(channels, axis=-1)
+
+
+# Dynamic module-level registry of available channels
+# MARK: AVAILABLE_CHANNELS
+AVAILABLE_CHANNELS = PCBFeatureBuilder.get_available_channels()
 
 
 # MARK: prepare_multichannel_input

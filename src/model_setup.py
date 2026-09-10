@@ -9,12 +9,15 @@ import config as cfg
 # from siamese_multistream_unet import SiameseMultiStreamUNet
 
 # MARK: create_unet_model
-def create_unet_model():
+def create_unet_model(in_channels: int = None):
+    if in_channels is None:
+        in_channels = cfg.IN_CHANNELS
+
     model = smp.Unet(
         encoder_name=cfg.ENCODER_NAME,
         encoder_weights=None, 
         # encoder_weights="imagenet",
-        in_channels=cfg.IN_CHANNELS, 
+        in_channels=in_channels, 
         classes=len(cfg.DEFECT_CLASSES), 
         activation=None, 
         # decoder_dropout=0.2,
