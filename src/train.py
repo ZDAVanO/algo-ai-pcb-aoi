@@ -157,8 +157,20 @@ class PCBModel(L.LightningModule):
 
 
         # Create separate datasets: training with augmentation, validation without
-        self.train_ds = DeepPCBDataset(samples=train_samples, transform=train_transform, stage='train')
-        self.val_ds = DeepPCBDataset(samples=val_samples, transform=None, stage='train')
+        self.train_ds = DeepPCBDataset(
+            samples=train_samples, 
+            transform=train_transform, 
+            stage='train',
+            experiment_name=cfg.ACTIVE_EXPERIMENT,
+            channel_names=cfg.ACTIVE_CHANNELS,
+        )
+        self.val_ds = DeepPCBDataset(
+            samples=val_samples, 
+            transform=None, 
+            stage='train',
+            experiment_name=cfg.ACTIVE_EXPERIMENT,
+            channel_names=cfg.ACTIVE_CHANNELS,
+        )
         
         print(f"Train samples: {len(self.train_ds)}, Validation samples: {len(self.val_ds)}")
 
@@ -240,7 +252,7 @@ def train():
         precision="16-mixed",  # Use mixed precision for faster training on compatible GPUs
         
         logger=pcb_logger,
-        # log_every_n_steps=1 # Uncomment if the dataset is small to see logs more frequently
+        log_every_n_steps=10,  # 32 batches per epoch, log 3 times per epoch
     )
 
     print(f"Starting training for '{cfg.ACTIVE_EXPERIMENT}' ({cfg.IN_CHANNELS} channels: {cfg.ACTIVE_CHANNELS})...")
@@ -274,6 +286,7 @@ if __name__ == "__main__":
 
     if args.experiment:
         cfg.set_active_experiment(args.experiment)
+        os.environ["PCB_ACTIVE_EXPERIMENT"] = args.experiment
     if args.seed is not None:
         cfg.set_seed(args.seed)
         L.seed_everything(args.seed, workers=True)

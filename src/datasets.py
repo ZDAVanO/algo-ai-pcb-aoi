@@ -10,11 +10,13 @@ from image_processing.input_builder import prepare_multichannel_input
 
 # MARK: DeepPCBDataset
 class DeepPCBDataset(Dataset):
-    def __init__(self, root_dir=None, samples=None, transform=None, stage='train'):
-
+    def __init__(self, root_dir=None, samples=None, transform=None, stage='train',
+                 experiment_name: str = None, channel_names: list[str] = None):
         self.transform = transform
         self.stage = stage
         self.samples = []
+        self.experiment_name = experiment_name or cfg.ACTIVE_EXPERIMENT
+        self.channel_names = channel_names or cfg.ACTIVE_CHANNELS
 
         if samples is not None:
             self.samples = samples
@@ -71,7 +73,7 @@ class DeepPCBDataset(Dataset):
         sample_id = sample['id']
         
         # Unique cache path based on sample ID, size, active experiment preset and version
-        cache_filename = f"{sample_id}_{cfg.IMAGE_SIZE[0]}x{cfg.IMAGE_SIZE[1]}_{cfg.ACTIVE_EXPERIMENT}_v{cfg.CACHE_VERSION}.npy"
+        cache_filename = f"{sample_id}_{cfg.IMAGE_SIZE[0]}x{cfg.IMAGE_SIZE[1]}_{self.experiment_name}_v{cfg.CACHE_VERSION}.npy"
         cache_path = os.path.join(cfg.CACHE_DIR, cache_filename)
 
         combined_np = None
@@ -96,7 +98,7 @@ class DeepPCBDataset(Dataset):
                 test_img, 
                 ref_img, 
                 size=cfg.IMAGE_SIZE,
-                channel_names=cfg.ACTIVE_CHANNELS,
+                channel_names=self.channel_names,
             )
             
             # Save to cache if enabled
