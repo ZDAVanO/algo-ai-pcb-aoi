@@ -55,6 +55,20 @@ class ResourceMonitorCallback(Callback):
             metrics.update({
                 "gpu_available": False
             })
+
+        # Collect final validation metrics if available
+        val_iou = trainer.callback_metrics.get("val_iou")
+        if val_iou is not None:
+            metrics["final_val_iou"] = float(val_iou.item() if hasattr(val_iou, "item") else val_iou)
+        val_recall = trainer.callback_metrics.get("val_defect_recall")
+        if val_recall is not None:
+            metrics["final_defect_recall"] = float(val_recall.item() if hasattr(val_recall, "item") else val_recall)
+        val_precision = trainer.callback_metrics.get("val_defect_precision")
+        if val_precision is not None:
+            metrics["final_defect_precision"] = float(val_precision.item() if hasattr(val_precision, "item") else val_precision)
+        val_f1 = trainer.callback_metrics.get("val_defect_f1")
+        if val_f1 is not None:
+            metrics["final_defect_f1"] = float(val_f1.item() if hasattr(val_f1, "item") else val_f1)
             
         # Print report
         print("\n" + "="*55)
@@ -64,6 +78,14 @@ class ResourceMonitorCallback(Callback):
         print(f"Total Training Time:     {metrics['total_training_time_min']:.2f} minutes ({metrics['total_training_time_sec']:.1f} s)")
         print(f"Average Epoch Time:      {metrics['avg_epoch_time_sec']:.2f} s")
         print(f"Epochs Completed:        {metrics['epochs_completed']}")
+        if "final_val_iou" in metrics:
+            print(f"Final Val IoU:           {metrics['final_val_iou']:.4f}")
+        if "final_defect_recall" in metrics:
+            print(f"Final Defect Recall:     {metrics['final_defect_recall']*100:.1f}%")
+        if "final_defect_precision" in metrics:
+            print(f"Final Defect Precision:  {metrics['final_defect_precision']*100:.1f}%")
+        if "final_defect_f1" in metrics:
+            print(f"Final Defect F1:         {metrics['final_defect_f1']:.4f}")
         if metrics['gpu_available']:
             print(f"GPU Device:              {metrics['gpu_device_name']}")
             print(f"GPU Peak Allocated Mem:  {metrics['gpu_max_allocated_gb']:.2f} GB")

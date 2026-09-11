@@ -13,6 +13,7 @@ import config as cfg
 from datasets import DeepPCBDataset
 from model_setup import create_unet_model, get_train_augmentations
 from resource_monitor import ResourceMonitorCallback
+from metrics import InstanceDefectEvaluator
 
 
 
@@ -50,6 +51,9 @@ class PCBModel(L.LightningModule):
 
         self.val_iou = torchmetrics.JaccardIndex(task="multiclass", num_classes=self.num_classes)
 
+        # Instance-level defect evaluator (Recall, Precision, F1 for defect spots)
+        self.val_instance_evaluator = InstanceDefectEvaluator(min_area=5, overlap_ratio=0.1)
+
 
     def forward(self, x):
         return self.model(x)
@@ -78,6 +82,9 @@ class PCBModel(L.LightningModule):
 
         return loss
 
+    def on_validation_epoch_start(self):
+        self.val_instance_evaluator.reset()
+
     # MARK: validation_step
     def validation_step(self, batch, batch_idx):
         images, masks = batch
@@ -86,10 +93,17 @@ class PCBModel(L.LightningModule):
         
         preds = torch.argmax(outputs, dim=1)
         self.val_iou(preds, masks)
+        self.val_instance_evaluator.update(preds, masks)
         
         # Important: log with the prefix 'val_'
         self.log("val_loss", loss, on_step=False, on_epoch=True, prog_bar=True)
         self.log("val_iou", self.val_iou, on_step=False, on_epoch=True, prog_bar=True)
+
+    def on_validation_epoch_end(self):
+        instance_metrics = self.val_instance_evaluator.compute()
+        self.log("val_defect_recall", instance_metrics["defect_recall"], on_step=False, on_epoch=True, prog_bar=True)
+        self.log("val_defect_precision", instance_metrics["defect_precision"], on_step=False, on_epoch=True, prog_bar=False)
+        self.log("val_defect_f1", instance_metrics["defect_f1"], on_step=False, on_epoch=True, prog_bar=True)
 
 
     # Optimizer configuration
@@ -282,11 +296,19 @@ if __name__ == "__main__":
         default=None,
         help="Random seed for reproducibility across runs",
     )
+    parser.add_argument(
+        "--epochs",
+        type=int,
+        default=None,
+        help="Override number of training epochs",
+    )
     args = parser.parse_args()
 
     if args.experiment:
         cfg.set_active_experiment(args.experiment)
         os.environ["PCB_ACTIVE_EXPERIMENT"] = args.experiment
+    if args.epochs is not None:
+        cfg.MAX_EPOCHS = args.epochs
     if args.seed is not None:
         cfg.set_seed(args.seed)
         L.seed_everything(args.seed, workers=True)
