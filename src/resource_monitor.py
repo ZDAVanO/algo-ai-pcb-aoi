@@ -117,6 +117,8 @@ class ResourceMonitorCallback(Callback):
             
     def on_train_epoch_start(self, trainer, pl_module):
         self.epoch_start_time = time.time()
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
         
     def on_train_epoch_end(self, trainer, pl_module):
         epoch_elapsed = time.time() - self.epoch_start_time
@@ -125,13 +127,13 @@ class ResourceMonitorCallback(Callback):
         # Log epoch duration to TensorBoard & ProgBar
         pl_module.log("epoch_time_sec", epoch_elapsed, on_step=False, on_epoch=True, prog_bar=True)
         
-        # Measure and log GPU VRAM
+        # Measure and log GPU peak VRAM during the epoch
         if torch.cuda.is_available():
-            gpu_alloc = torch.cuda.memory_allocated() / (1024 ** 3)  # GB
-            gpu_res = torch.cuda.memory_reserved() / (1024 ** 3)   # GB
+            gpu_alloc = torch.cuda.max_memory_allocated() / (1024 ** 3)  # Peak Allocated GB
+            gpu_res = torch.cuda.max_memory_reserved() / (1024 ** 3)   # Peak Reserved GB
             self.gpu_mem_allocated.append(gpu_alloc)
             self.gpu_mem_reserved.append(gpu_res)
             
-            # Log VRAM to TensorBoard & ProgBar
-            pl_module.log("gpu_allocated_gb", gpu_alloc, on_step=False, on_epoch=True, prog_bar=True)
+            # Log VRAM to TensorBoard (hidden from console progress bar)
+            pl_module.log("gpu_allocated_gb", gpu_alloc, on_step=False, on_epoch=True, prog_bar=False)
             pl_module.log("gpu_reserved_gb", gpu_res, on_step=False, on_epoch=True, prog_bar=False)

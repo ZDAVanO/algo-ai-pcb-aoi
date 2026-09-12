@@ -5,7 +5,7 @@ from torch.utils.data import Dataset, DataLoader, random_split
 import segmentation_models_pytorch as smp
 
 import lightning as L
-from lightning.pytorch.callbacks import ModelCheckpoint, EarlyStopping
+from lightning.pytorch.callbacks import ModelCheckpoint, EarlyStopping, TQDMProgressBar
 from lightning.pytorch.loggers import TensorBoardLogger
 import torchmetrics
 
@@ -206,6 +206,46 @@ class PCBModel(L.LightningModule):
                           persistent_workers=True)
 
 
+# MARK: CompactProgressBar
+class CompactProgressBar(TQDMProgressBar):
+    """
+    Compact progress bar for clean terminal display:
+    - Removes internal 'v_num'
+    - Uses short aliases for metrics in the progress bar
+    - Avoids duplicate loss outputs
+    - Preserves full metric names in TensorBoard and checkpointing
+    """
+    def get_metrics(self, trainer, pl_module):
+        items = super().get_metrics(trainer, pl_module)
+        items.pop("v_num", None)
+        items.pop("gpu_allocated_gb", None)
+        items.pop("gpu_reserved_gb", None)
+
+        # Mapping full logged names to short, concise terminal labels
+        name_map = {
+            "train_loss_step": "loss",
+            "train_loss_epoch": "tr_loss",
+            "train_iou": "tr_iou",
+            "val_loss": "val_loss",
+            "val_iou": "val_iou",
+            "val_defect_recall": "d_rec",
+            "val_defect_precision": "d_prec",
+            "val_defect_f1": "d_f1",
+            "epoch_time_sec": "t_ep",
+        }
+
+        # If both step loss and epoch loss exist, keep step loss as 'loss' and drop train_loss_epoch from prog bar
+        if "train_loss_step" in items and "train_loss_epoch" in items:
+            items.pop("train_loss_epoch", None)
+
+        renamed = {}
+        for k, v in items.items():
+            short_name = name_map.get(k, k)
+            renamed[short_name] = v
+
+        return renamed
+
+
 # MARK: train
 def train():
     # Clear cache if requested in config
@@ -257,12 +297,15 @@ def train():
         output_file=os.path.join("experiments", f"metrics_{cfg.ACTIVE_EXPERIMENT}.json")
     )
 
-    # 4. Initialize the Trainer
+    # 4. Compact terminal progress bar
+    progress_bar = CompactProgressBar()
+
+    # 5. Initialize the Trainer
     trainer = L.Trainer(
         max_epochs=cfg.MAX_EPOCHS,
         accelerator="auto", # "auto" will automatically find CUDA (or CPU)
         devices=1,
-        callbacks=[checkpoint_callback, early_stop_callback, resource_monitor],
+        callbacks=[checkpoint_callback, early_stop_callback, resource_monitor, progress_bar],
         precision="16-mixed",  # Use mixed precision for faster training on compatible GPUs
         
         logger=pcb_logger,
