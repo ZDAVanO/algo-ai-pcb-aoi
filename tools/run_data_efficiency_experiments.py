@@ -91,6 +91,9 @@ def run_single_experiment(
         "val_defect_recall": metric_record.get("final_defect_recall", None),
         "val_defect_precision": metric_record.get("final_defect_precision", None),
         "val_defect_f1": metric_record.get("final_defect_f1", None),
+        "val_class_recall": metric_record.get("final_class_recall", None),
+        "val_class_precision": metric_record.get("final_class_precision", None),
+        "val_class_f1": metric_record.get("final_class_f1", None),
         "epochs_completed": metric_record.get("epochs_completed", None),
     }
 
@@ -108,6 +111,9 @@ def compute_statistics(records: list[dict]) -> dict:
                 "val_defect_recall": [],
                 "val_defect_precision": [],
                 "val_defect_f1": [],
+                "val_class_recall": [],
+                "val_class_precision": [],
+                "val_class_f1": [],
                 "duration_min": [],
                 "epochs_completed": [],
             }
@@ -128,6 +134,10 @@ def compute_statistics(records: list[dict]) -> dict:
             "defect_precision_std": float(np.std(vals["val_defect_precision"])) if vals["val_defect_precision"] else None,
             "defect_f1_mean": float(np.mean(vals["val_defect_f1"])) if vals["val_defect_f1"] else None,
             "defect_f1_std": float(np.std(vals["val_defect_f1"])) if vals["val_defect_f1"] else None,
+            "class_recall_mean": float(np.mean(vals["val_class_recall"])) if vals["val_class_recall"] else None,
+            "class_precision_mean": float(np.mean(vals["val_class_precision"])) if vals["val_class_precision"] else None,
+            "class_f1_mean": float(np.mean(vals["val_class_f1"])) if vals["val_class_f1"] else None,
+            "class_f1_std": float(np.std(vals["val_class_f1"])) if vals["val_class_f1"] else None,
             "duration_mean_min": float(np.mean(vals["duration_min"])) if vals["duration_min"] else None,
             "epochs_mean": float(np.mean(vals["epochs_completed"])) if vals["epochs_completed"] else None,
         }
@@ -144,8 +154,8 @@ def generate_markdown_report(records: list[dict], stats: dict, train_samples: in
         f.write(f"- **Generated on**: {time.strftime('%Y-%m-%d %H:%M:%S')}\n\n")
 
         f.write("## 1. Summary Comparison (Mean ± Std Across Seeds)\n\n")
-        f.write("| Experiment Preset | Channels | Runs | Val IoU | Defect Recall | Defect Precision | Defect F1 | Avg Time |\n")
-        f.write("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n")
+        f.write("| Experiment Preset | Channels | Runs | Val IoU | Defect F1 (Det) | Class F1 (Cls) | Defect Recall | Defect Precision | Avg Time |\n")
+        f.write("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n")
 
         channel_map = {
             "exp_2ch_baseline": 2,
@@ -161,19 +171,21 @@ def generate_markdown_report(records: list[dict], stats: dict, train_samples: in
             rec_str = f"{s['defect_recall_mean']*100:.1f}% ± {s['defect_recall_std']*100:.1f}%" if s['defect_recall_mean'] else "N/A"
             prec_str = f"{s['defect_precision_mean']*100:.1f}% ± {s['defect_precision_std']*100:.1f}%" if s['defect_precision_mean'] else "N/A"
             f1_str = f"{s['defect_f1_mean']:.4f} ± {s['defect_f1_std']:.4f}" if s['defect_f1_mean'] else "N/A"
+            cls_f1_str = f"{s['class_f1_mean']:.4f} ± {s['class_f1_std']:.4f}" if s['class_f1_mean'] else "N/A"
             dur_str = f"{s['duration_mean_min']:.1f} min" if s['duration_mean_min'] else "N/A"
-            f.write(f"| `{exp}` | {ch} | {s['n_runs']} | **{iou_str}** | {rec_str} | {prec_str} | **{f1_str}** | {dur_str} |\n")
+            f.write(f"| `{exp}` | {ch} | {s['n_runs']} | **{iou_str}** | **{f1_str}** | **{cls_f1_str}** | {rec_str} | {prec_str} | {dur_str} |\n")
 
         f.write("\n## 2. Detailed Per-Run Results\n\n")
-        f.write("| Experiment | Seed | Status | Epochs | Val IoU | Recall | Precision | F1 Score | Time (min) |\n")
-        f.write("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n")
+        f.write("| Experiment | Seed | Status | Epochs | Val IoU | Det F1 | Cls F1 | Recall | Precision | Time (min) |\n")
+        f.write("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n")
         for r in records:
             iou_val = f"{r['val_iou']:.4f}" if r['val_iou'] is not None else "-"
             rec_val = f"{r['val_defect_recall']*100:.1f}%" if r['val_defect_recall'] is not None else "-"
             prec_val = f"{r['val_defect_precision']*100:.1f}%" if r['val_defect_precision'] is not None else "-"
             f1_val = f"{r['val_defect_f1']:.4f}" if r['val_defect_f1'] is not None else "-"
+            cls_f1_val = f"{r['val_class_f1']:.4f}" if r.get('val_class_f1') is not None else "-"
             ep_val = str(r['epochs_completed']) if r['epochs_completed'] is not None else "-"
-            f.write(f"| `{r['experiment']}` | {r['seed']} | {r['status']} | {ep_val} | {iou_val} | {rec_val} | {prec_val} | {f1_val} | {r['duration_min']:.2f} |\n")
+            f.write(f"| `{r['experiment']}` | {r['seed']} | {r['status']} | {ep_val} | {iou_val} | {f1_val} | {cls_f1_val} | {rec_val} | {prec_val} | {r['duration_min']:.2f} |\n")
 
     print(f"\n[OK] Markdown report saved to: {report_path}")
 
@@ -268,9 +280,10 @@ def main():
                 all_records.append(record)
 
                 if record["status"] == "OK":
+                    cls_f1_disp = f", Class F1: {record['val_class_f1']:.4f}" if record.get('val_class_f1') is not None else ""
                     print(
                         f"[OK] {exp} (seed={seed}) done in {record['duration_min']:.2f} min. "
-                        f"Val IoU: {record['val_iou']:.4f}, Defect F1: {record['val_defect_f1']:.4f}"
+                        f"Val IoU: {record['val_iou']:.4f}, Defect F1: {record['val_defect_f1']:.4f}{cls_f1_disp}"
                     )
                 else:
                     print(f"[ERROR] {exp} (seed={seed}) finished with status: {record['status']}")
@@ -290,17 +303,18 @@ def main():
     generate_markdown_report(all_records, stats, args.train_samples, args.val_samples, report_md_path)
 
     total_time_min = (time.time() - start_all) / 60.0
-    print("\n" + "="*80)
+    print("\n" + "="*92)
     print(f"            DATA EFFICIENCY EXECUTION SUMMARY (ts={args.train_samples})")
-    print("="*80)
-    print(f"{'Experiment':<20} | {'Seed':<6} | {'Status':<7} | {'Val IoU':<8} | {'Recall':<7} | {'F1':<7} | {'Time'}")
-    print("-"*80)
+    print("="*92)
+    print(f"{'Experiment':<20} | {'Seed':<6} | {'Status':<7} | {'Val IoU':<8} | {'Det F1':<7} | {'Cls F1':<7} | {'Recall':<7} | {'Time'}")
+    print("-"*92)
     for r in all_records:
         iou_s = f"{r['val_iou']:.4f}" if r['val_iou'] is not None else "-"
         rec_s = f"{r['val_defect_recall']*100:.1f}%" if r['val_defect_recall'] is not None else "-"
-        f1_s = f"{r['val_defect_f1']:.4f}" if r['val_defect_f1'] is not None else "-"
-        print(f"{r['experiment']:<20} | {r['seed']:<6} | {r['status']:<7} | {iou_s:<8} | {rec_s:<7} | {f1_s:<7} | {r['duration_min']:.1f}m")
-    print("="*80)
+        det_f1_s = f"{r['val_defect_f1']:.4f}" if r['val_defect_f1'] is not None else "-"
+        cls_f1_s = f"{r['val_class_f1']:.4f}" if r.get('val_class_f1') is not None else "-"
+        print(f"{r['experiment']:<20} | {r['seed']:<6} | {r['status']:<7} | {iou_s:<8} | {det_f1_s:<7} | {cls_f1_s:<7} | {rec_s:<7} | {r['duration_min']:.1f}m")
+    print("="*92)
     print(f"Total time: {total_time_min:.2f} minutes ({total_time_min / 60.0:.2f} hours).\n")
 
 

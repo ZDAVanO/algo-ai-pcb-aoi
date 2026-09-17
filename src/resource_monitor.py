@@ -69,6 +69,15 @@ class ResourceMonitorCallback(Callback):
         val_f1 = trainer.callback_metrics.get("val_defect_f1")
         if val_f1 is not None:
             metrics["final_defect_f1"] = float(val_f1.item() if hasattr(val_f1, "item") else val_f1)
+        val_cls_recall = trainer.callback_metrics.get("val_class_recall")
+        if val_cls_recall is not None:
+            metrics["final_class_recall"] = float(val_cls_recall.item() if hasattr(val_cls_recall, "item") else val_cls_recall)
+        val_cls_precision = trainer.callback_metrics.get("val_class_precision")
+        if val_cls_precision is not None:
+            metrics["final_class_precision"] = float(val_cls_precision.item() if hasattr(val_cls_precision, "item") else val_cls_precision)
+        val_cls_f1 = trainer.callback_metrics.get("val_class_f1")
+        if val_cls_f1 is not None:
+            metrics["final_class_f1"] = float(val_cls_f1.item() if hasattr(val_cls_f1, "item") else val_cls_f1)
             
         # Print report
         print("\n" + "="*55)
@@ -85,7 +94,9 @@ class ResourceMonitorCallback(Callback):
         if "final_defect_precision" in metrics:
             print(f"Final Defect Precision:  {metrics['final_defect_precision']*100:.1f}%")
         if "final_defect_f1" in metrics:
-            print(f"Final Defect F1:         {metrics['final_defect_f1']:.4f}")
+            print(f"Final Defect F1 (Det):   {metrics['final_defect_f1']:.4f}")
+        if "final_class_f1" in metrics:
+            print(f"Final Class F1 (Cls):    {metrics['final_class_f1']:.4f}")
         if metrics['gpu_available']:
             print(f"GPU Device:              {metrics['gpu_device_name']}")
             print(f"GPU Peak Allocated Mem:  {metrics['gpu_max_allocated_gb']:.2f} GB")

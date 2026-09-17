@@ -97,6 +97,10 @@ class PCBModel(L.LightningModule):
         self.log("val_defect_precision", instance_metrics["defect_precision"], on_step=False, on_epoch=True, prog_bar=False)
         self.log("val_defect_f1", instance_metrics["defect_f1"], on_step=False, on_epoch=True, prog_bar=True)
 
+        self.log("val_class_recall", instance_metrics["class_recall"], on_step=False, on_epoch=True, prog_bar=False)
+        self.log("val_class_precision", instance_metrics["class_precision"], on_step=False, on_epoch=True, prog_bar=False)
+        self.log("val_class_f1", instance_metrics["class_f1"], on_step=False, on_epoch=True, prog_bar=True)
+
 
     # Optimizer configuration
     def configure_optimizers(self):
@@ -223,6 +227,7 @@ class CompactProgressBar(TQDMProgressBar):
             "val_defect_recall": "d_rec",
             "val_defect_precision": "d_prec",
             "val_defect_f1": "d_f1",
+            "val_class_f1": "c_f1",
             "epoch_time_sec": "t_ep",
         }
 
@@ -260,6 +265,7 @@ class EpochLoggingCallback(L.Callback):
         tr_iou = m.get("train_iou")
         d_rec = m.get("val_defect_recall")
         d_f1 = m.get("val_defect_f1")
+        c_f1 = m.get("val_class_f1")
         t_ep = m.get("epoch_time_sec")
 
         parts = [f"Epoch {epoch:03d}"]
@@ -275,6 +281,8 @@ class EpochLoggingCallback(L.Callback):
             parts.append(f"d_rec={d_rec:.4f}")
         if d_f1 is not None:
             parts.append(f"d_f1={d_f1:.4f}")
+        if c_f1 is not None:
+            parts.append(f"c_f1={c_f1:.4f}")
         if t_ep is not None:
             parts.append(f"t_ep={t_ep:.1f}s")
 
