@@ -315,10 +315,17 @@ def train():
     print(f"Starting training for '{cfg.ACTIVE_EXPERIMENT}' ({cfg.IN_CHANNELS} channels: {cfg.ACTIVE_CHANNELS})...")
 
     # 4. Start training with a single command
-    trainer.fit(model)
-    # trainer.fit(model, ckpt_path="checkpoints/pcb-unet-epoch=01-val_iou=0.61.ckpt")
-    
-    print(f"Training finished. Best model saved in: {checkpoint_callback.best_model_path}")
+    try:
+        trainer.fit(model)
+    except KeyboardInterrupt:
+        print("\n[!] Training manually stopped by user (Ctrl+C).")
+        # Save metrics for completed epochs
+        resource_monitor.on_train_end(trainer, model)
+
+    if checkpoint_callback.best_model_path:
+        print(f"Best model checkpoint saved in: {checkpoint_callback.best_model_path}")
+    else:
+        print("No checkpoint was saved (training stopped before first epoch completed).")
 
 
 # MARK: Main
