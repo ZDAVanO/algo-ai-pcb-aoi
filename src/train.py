@@ -1,5 +1,7 @@
 import os
+import sys
 import shutil
+import datetime
 import torch
 from torch.utils.data import Dataset, DataLoader, random_split
 import segmentation_models_pytorch as smp
@@ -20,11 +22,12 @@ from metrics import InstanceDefectEvaluator
 
 # MARK: PCBModel
 class PCBModel(L.LightningModule):
-    def __init__(self, data_dir, batch_size):
+    def __init__(self, data_dir, batch_size, lr_patience: int = 30):
         super().__init__()
 
         self.data_dir = data_dir
         self.batch_size = batch_size
+        self.lr_patience = lr_patience
         
         self.num_classes = len(cfg.DEFECT_CLASSES)
 
@@ -33,17 +36,6 @@ class PCBModel(L.LightningModule):
 
         # Loss function: Dice
         self.loss_fn = smp.losses.DiceLoss(mode='multiclass', from_logits=True)
-
-        # # Loss function: Dice + CrossEntropy
-        # # CrossEntropy допомагає швидше стартувати, а Dice краще працює з межами об'єктів
-        # self.dice_loss = smp.losses.DiceLoss(mode='multiclass', from_logits=True)
-        # self.ce_loss = torch.nn.CrossEntropyLoss()
-
-        # def combined_loss(outputs, masks):
-        #     return self.dice_loss(outputs, masks) + self.ce_loss(outputs, masks)
-
-        # self.loss_fn = combined_loss
-
 
         # IoU Metric (Jaccard Index)
         # It shows the quality of mask overlap (0 - poor, 1 - perfect)
@@ -107,9 +99,6 @@ class PCBModel(L.LightningModule):
 
 
     # Optimizer configuration
-    # def configure_optimizers(self):
-    #     return torch.optim.Adam(self.parameters(), lr=cfg.LR)
-
     def configure_optimizers(self):
         optimizer = torch.optim.Adam(self.parameters(), lr=cfg.LR, weight_decay=1e-4)
 
@@ -117,7 +106,8 @@ class PCBModel(L.LightningModule):
             optimizer, 
             mode='max', 
             factor=0.5, 
-            patience=4,
+            patience=self.lr_patience,
+            min_lr=1e-6,
         )
 
         return {
@@ -150,18 +140,20 @@ class PCBModel(L.LightningModule):
 
         # Explicitly set subset sizes from config
         train_size = min(cfg.TRAIN_SAMPLES, len(all_samples))
-        val_size = min(cfg.VAL_SAMPLES, len(all_samples) - train_size)
+        # Keep validation set aligned with benchmark: indices 250..500
+        val_offset = max(250, train_size)
+        val_size = min(cfg.VAL_SAMPLES, len(all_samples) - val_offset)
 
-        # Ensure we have enough samples
-        total_needed = train_size + val_size
-        if total_needed > len(all_samples):
-            raise ValueError(f"Requested {total_needed} samples (train={train_size}, val={val_size}), but only {len(all_samples)} available.")
+        # Fallback if dataset is smaller than needed
+        if val_offset + val_size > len(all_samples):
+            val_offset = train_size
+            val_size = min(cfg.VAL_SAMPLES, len(all_samples) - val_offset)
 
         # Generate random indices for splitting
         generator = torch.Generator().manual_seed(42)
         indices = torch.randperm(len(all_samples), generator=generator).tolist()
         train_indices = indices[:train_size]
-        val_indices = indices[train_size:train_size+val_size]
+        val_indices = indices[val_offset:val_offset+val_size]
 
         train_samples = [all_samples[i] for i in train_indices]
         val_samples = [all_samples[i] for i in val_indices]
@@ -246,8 +238,63 @@ class CompactProgressBar(TQDMProgressBar):
         return renamed
 
 
+# MARK: EpochLoggingCallback
+class EpochLoggingCallback(L.Callback):
+    """Logs clean per-epoch summary lines to a designated log file without progress bar spam."""
+    def __init__(self, log_file: str):
+        super().__init__()
+        self.log_file = log_file
+        os.makedirs(os.path.dirname(self.log_file) or ".", exist_ok=True)
+        with open(self.log_file, "a", encoding="utf-8") as f:
+            f.write(f"\n{'='*70}\n")
+            f.write(f"Experiment: {cfg.get_experiment_name()}\n")
+            f.write(f"Started at: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+            f.write(f"{'='*70}\n")
+
+    def on_train_epoch_end(self, trainer, pl_module):
+        m = trainer.callback_metrics
+        epoch = trainer.current_epoch
+        val_iou = m.get("val_iou")
+        val_loss = m.get("val_loss")
+        tr_loss = m.get("train_loss_epoch") or m.get("train_loss_step")
+        tr_iou = m.get("train_iou")
+        d_rec = m.get("val_defect_recall")
+        d_f1 = m.get("val_defect_f1")
+        t_ep = m.get("epoch_time_sec")
+
+        parts = [f"Epoch {epoch:03d}"]
+        if tr_loss is not None:
+            parts.append(f"tr_loss={tr_loss:.4f}")
+        if tr_iou is not None:
+            parts.append(f"tr_iou={tr_iou:.4f}")
+        if val_loss is not None:
+            parts.append(f"val_loss={val_loss:.4f}")
+        if val_iou is not None:
+            parts.append(f"val_iou={val_iou:.4f}")
+        if d_rec is not None:
+            parts.append(f"d_rec={d_rec:.4f}")
+        if d_f1 is not None:
+            parts.append(f"d_f1={d_f1:.4f}")
+        if t_ep is not None:
+            parts.append(f"t_ep={t_ep:.1f}s")
+
+        with open(self.log_file, "a", encoding="utf-8") as f:
+            f.write(" | ".join(parts) + "\n")
+
+    def on_train_end(self, trainer, pl_module):
+        with open(self.log_file, "a", encoding="utf-8") as f:
+            f.write(f"--- Training finished at {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')} ---\n\n")
+
+
 # MARK: train
-def train():
+def train(
+    metrics_file: str = None,
+    checkpoints_dir: str = None,
+    logs_dir: str = None,
+    log_file: str = None,
+    lr_patience: int = 30,
+    early_stop_patience: int = 60,
+):
     # Clear cache if requested in config
     if cfg.CLEAR_CACHE_ON_START and os.path.exists(cfg.CACHE_DIR):
         print(f"Clearing cache directory: {cfg.CACHE_DIR}...")
@@ -260,16 +307,18 @@ def train():
     torch.set_float32_matmul_precision('medium') # Optimize matrix multiplication precision
 
     # 1. Create the module
-    model = PCBModel(data_dir=cfg.DeepPCB_DIR, batch_size=cfg.BATCH_SIZE)
+    model = PCBModel(data_dir=cfg.DeepPCB_DIR, batch_size=cfg.BATCH_SIZE, lr_patience=lr_patience)
 
+    log_save_dir = logs_dir if logs_dir else "lightning_logs"
     pcb_logger = TensorBoardLogger(
-        save_dir="lightning_logs",
+        save_dir=log_save_dir,
         name=cfg.ACTIVE_EXPERIMENT,
         version=cfg.get_experiment_name(),
     )
 
     # 2. Configure checkpoints (auto-saving into experiment subfolder)
-    exp_checkpoints_dir = os.path.join(cfg.CHECKPOINTS_DIR, cfg.ACTIVE_EXPERIMENT)
+    base_ckpt_dir = checkpoints_dir if checkpoints_dir else cfg.CHECKPOINTS_DIR
+    exp_checkpoints_dir = os.path.join(base_ckpt_dir, cfg.ACTIVE_EXPERIMENT)
     os.makedirs(exp_checkpoints_dir, exist_ok=True)
     checkpoint_callback = ModelCheckpoint(
         dirpath=exp_checkpoints_dir,
@@ -286,30 +335,41 @@ def train():
     early_stop_callback = EarlyStopping(
         monitor="val_iou",
         min_delta=0.001,     # Minimum improvement to be considered
-        patience=10,         # How many epochs to wait if no improvement
+        patience=early_stop_patience,
         verbose=False,
         mode="max"
     )
 
     # 3. Resource & Performance Monitor
-    os.makedirs("experiments", exist_ok=True)
+    if metrics_file:
+        out_metrics = metrics_file
+    else:
+        out_metrics = os.path.join("experiments", f"metrics_{cfg.ACTIVE_EXPERIMENT}.json")
+    os.makedirs(os.path.dirname(out_metrics) or ".", exist_ok=True)
     resource_monitor = ResourceMonitorCallback(
-        output_file=os.path.join("experiments", f"metrics_{cfg.ACTIVE_EXPERIMENT}.json")
+        output_file=out_metrics
     )
 
     # 4. Compact terminal progress bar
     progress_bar = CompactProgressBar()
+
+    # Dynamic log interval to avoid warning when batches per epoch < 10
+    num_train_batches = max(1, (cfg.TRAIN_SAMPLES + cfg.BATCH_SIZE - 1) // cfg.BATCH_SIZE)
+    log_steps = max(1, min(10, num_train_batches))
+
+    callbacks_list = [checkpoint_callback, early_stop_callback, resource_monitor, progress_bar]
+    if log_file:
+        callbacks_list.append(EpochLoggingCallback(log_file=log_file))
 
     # 5. Initialize the Trainer
     trainer = L.Trainer(
         max_epochs=cfg.MAX_EPOCHS,
         accelerator="auto", # "auto" will automatically find CUDA (or CPU)
         devices=1,
-        callbacks=[checkpoint_callback, early_stop_callback, resource_monitor, progress_bar],
+        callbacks=callbacks_list,
         precision="16-mixed",  # Use mixed precision for faster training on compatible GPUs
-        
         logger=pcb_logger,
-        log_every_n_steps=10,  # 32 batches per epoch, log 3 times per epoch
+        log_every_n_steps=log_steps,
     )
 
     print(f"Starting training for '{cfg.ACTIVE_EXPERIMENT}' ({cfg.IN_CHANNELS} channels: {cfg.ACTIVE_CHANNELS})...")
@@ -352,18 +412,77 @@ if __name__ == "__main__":
         default=None,
         help="Override number of training epochs",
     )
+    parser.add_argument(
+        "--train-samples", "-ts",
+        type=int,
+        default=None,
+        help="Number of training samples (e.g. 25, 50, 250)",
+    )
+    parser.add_argument(
+        "--val-samples", "-vs",
+        type=int,
+        default=None,
+        help="Number of validation samples (default 250)",
+    )
+    parser.add_argument(
+        "--metrics-file",
+        type=str,
+        default=None,
+        help="Custom path to save metrics JSON",
+    )
+    parser.add_argument(
+        "--checkpoints-dir",
+        type=str,
+        default=None,
+        help="Custom base directory for saving checkpoints",
+    )
+    parser.add_argument(
+        "--logs-dir",
+        type=str,
+        default=None,
+        help="Custom base directory for TensorBoard logs",
+    )
+    parser.add_argument(
+        "--log-file",
+        type=str,
+        default=None,
+        help="Custom text file to log clean epoch metrics",
+    )
+    parser.add_argument(
+        "--lr-patience",
+        type=int,
+        default=30,
+        help="Patience epochs for ReduceLROnPlateau scheduler (default: 30)",
+    )
+    parser.add_argument(
+        "--early-stop-patience",
+        type=int,
+        default=60,
+        help="Patience epochs for EarlyStopping (default: 60)",
+    )
     args = parser.parse_args()
 
     if args.experiment:
         cfg.set_active_experiment(args.experiment)
         os.environ["PCB_ACTIVE_EXPERIMENT"] = args.experiment
+    if args.train_samples is not None:
+        cfg.TRAIN_SAMPLES = args.train_samples
+    if args.val_samples is not None:
+        cfg.VAL_SAMPLES = args.val_samples
     if args.epochs is not None:
         cfg.MAX_EPOCHS = args.epochs
     if args.seed is not None:
         cfg.set_seed(args.seed)
         L.seed_everything(args.seed, workers=True)
 
-    train()
+    train(
+        metrics_file=args.metrics_file,
+        checkpoints_dir=args.checkpoints_dir,
+        logs_dir=args.logs_dir,
+        log_file=args.log_file,
+        lr_patience=args.lr_patience,
+        early_stop_patience=args.early_stop_patience,
+    )
 
 
 
