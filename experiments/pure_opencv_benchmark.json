@@ -1,0 +1,188 @@
+{
+    "naive_absdiff": {
+        "defect_recall": 1.0,
+        "defect_precision": 0.04783457578984736,
+        "defect_f1": 0.0913017701363598,
+        "class_recall": 0.16666666666666666,
+        "class_precision": 0.0014840452806374,
+        "class_f1": 0.0029418951277916244,
+        "per_class": {
+            "1": {
+                "recall": 1.0,
+                "precision": 0.0089042716838244,
+                "f1": 0.017651370766749747,
+                "gt_count": 344,
+                "pred_count": 33804
+            },
+            "2": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 279,
+                "pred_count": 0
+            },
+            "3": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 356,
+                "pred_count": 0
+            },
+            "4": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 288,
+                "pred_count": 0
+            },
+            "5": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 251,
+                "pred_count": 0
+            },
+            "6": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 247,
+                "pred_count": 0
+            }
+        },
+        "total_gt_defects": 1765,
+        "detected_gt_defects": 1765,
+        "missed_gt_defects": 0,
+        "total_pred_defects": 33804,
+        "valid_pred_defects": 1617,
+        "false_alarms": 32187,
+        "method": "naive_absdiff",
+        "total_time_sec": 18.169086933135986,
+        "avg_time_ms_per_image": 72.67634773254395,
+        "num_samples": 250
+    },
+    "diff_clean": {
+        "defect_recall": 1.0,
+        "defect_precision": 0.19900266728516758,
+        "defect_f1": 0.33194699680820194,
+        "class_recall": 0.16666666666666666,
+        "class_precision": 0.006513587691831923,
+        "class_f1": 0.01253720238095238,
+        "per_class": {
+            "1": {
+                "recall": 1.0,
+                "precision": 0.03908152615099154,
+                "f1": 0.07522321428571428,
+                "gt_count": 344,
+                "pred_count": 8623
+            },
+            "2": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 279,
+                "pred_count": 0
+            },
+            "3": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 356,
+                "pred_count": 0
+            },
+            "4": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 288,
+                "pred_count": 0
+            },
+            "5": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 251,
+                "pred_count": 0
+            },
+            "6": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 247,
+                "pred_count": 0
+            }
+        },
+        "total_gt_defects": 1765,
+        "detected_gt_defects": 1765,
+        "missed_gt_defects": 0,
+        "total_pred_defects": 8623,
+        "valid_pred_defects": 1716,
+        "false_alarms": 6907,
+        "method": "diff_clean",
+        "total_time_sec": 8.685619115829468,
+        "avg_time_ms_per_image": 34.74247646331787,
+        "num_samples": 250
+    },
+    "diff_lca": {
+        "defect_recall": 0.9830028328611898,
+        "defect_precision": 0.5459858505075361,
+        "defect_f1": 0.7020400393919775,
+        "class_recall": 0.16424418604651161,
+        "class_precision": 0.017840664410950478,
+        "class_f1": 0.03218527403398753,
+        "per_class": {
+            "1": {
+                "recall": 0.9854651162790697,
+                "precision": 0.10704398646570286,
+                "f1": 0.19311164420392518,
+                "gt_count": 344,
+                "pred_count": 3251
+            },
+            "2": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 279,
+                "pred_count": 0
+            },
+            "3": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 356,
+                "pred_count": 0
+            },
+            "4": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 288,
+                "pred_count": 0
+            },
+            "5": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 251,
+                "pred_count": 0
+            },
+            "6": {
+                "recall": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "gt_count": 247,
+                "pred_count": 0
+            }
+        },
+        "total_gt_defects": 1765,
+        "detected_gt_defects": 1735,
+        "missed_gt_defects": 30,
+        "total_pred_defects": 3251,
+        "valid_pred_defects": 1775,
+        "false_alarms": 1476,
+        "method": "diff_lca",
+        "total_time_sec": 157.0942394733429,
+        "avg_time_ms_per_image": 628.3769578933716,
+        "num_samples": 250
+    }
+}
