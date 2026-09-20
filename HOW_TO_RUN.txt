@@ -1,3 +1,5 @@
 uv run streamlit run src/main_st.py
 
 uv run python -m tensorboard.main --logdir lightning_logs
+
+uv run python -m streamlit run src/misalignment_st.py --server.port 8081

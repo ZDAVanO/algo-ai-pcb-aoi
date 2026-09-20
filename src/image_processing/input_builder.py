@@ -14,7 +14,14 @@ class PCBFeatureBuilder:
     This eliminates wasted CPU time on unused complex operations (like LCA or skeletonization).
     """
 
-    def __init__(self, test_img: np.ndarray, ref_img: np.ndarray, size: tuple[int, int] = None):
+    def __init__(
+        self,
+        test_img: np.ndarray,
+        ref_img: np.ndarray,
+        size: tuple[int, int] = None,
+        lca_win_size: int = 7,
+        lca_search_range: int = 2,
+    ):
         if size is None:
             size = cfg.IMAGE_SIZE
 
@@ -24,6 +31,8 @@ class PCBFeatureBuilder:
             ref_img = cv2.cvtColor(ref_img, cv2.COLOR_BGR2GRAY)
 
         self.size = size
+        self.lca_win_size = lca_win_size
+        self.lca_search_range = lca_search_range
         self.test_img = cv2.resize(test_img, size)
         self.ref_img = cv2.resize(ref_img, size)
         self._cache = {}
@@ -135,7 +144,10 @@ class PCBFeatureBuilder:
     def lca_raw(self) -> np.ndarray:
         if "lca_raw" not in self._cache:
             self._cache["lca_raw"] = iu.local_correlation_analysis(
-                self.img_test_norm, self.img_ref_norm, win_size=7, search_range=2
+                self.img_test_norm,
+                self.img_ref_norm,
+                win_size=self.lca_win_size,
+                search_range=self.lca_search_range,
             )
         return self._cache["lca_raw"]
 
@@ -238,6 +250,8 @@ def prepare_multichannel_input(
     ref_img: np.ndarray,
     size: tuple[int, int] = None,
     channel_names: list[str] = None,
+    lca_win_size: int = 7,
+    lca_search_range: int = 2,
 ) -> np.ndarray:
     """
     Builds multichannel input array (H, W, C) from test and reference images.
@@ -248,7 +262,13 @@ def prepare_multichannel_input(
     if channel_names is None:
         channel_names = cfg.ACTIVE_CHANNELS
 
-    builder = PCBFeatureBuilder(test_img, ref_img, size=size)
+    builder = PCBFeatureBuilder(
+        test_img,
+        ref_img,
+        size=size,
+        lca_win_size=lca_win_size,
+        lca_search_range=lca_search_range,
+    )
     return builder.build(channel_names)
 
 

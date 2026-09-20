@@ -1,0 +1,266 @@
+{
+  "metadata": {
+    "timestamp": "2026-09-20 23:11:13",
+    "test_samples": 500,
+    "ckpt_2ch": "misaligned-2026-09-20_21-30-exp_2ch_baseline_seed=42-shift=2.5px-enc=resnet18_ic=2_bs=8_lr=0.0001_ts=250-epoch=epoch=99-align=val_aligned=0.273-mis=val_misaligned=0.264.ckpt",
+    "ckpt_4ch": "misaligned-2026-09-20_22-27-exp_4ch_lca_diff_seed=42-shift=2.5px-enc=resnet18_ic=4_bs=8_lr=0.0001_ts=250-epoch=epoch=94-align=val_aligned=0.879-mis=val_misaligned=0.820.ckpt"
+  },
+  "experiments": {
+    "2ch_baseline": {
+      "Aligned (0 px)": {
+        "miou_all": 0.8558,
+        "miou_defects": 0.8319,
+        "background_iou": 0.9997,
+        "instance_recall": 0.9514,
+        "instance_precision": 0.9662,
+        "instance_f1": 0.9588,
+        "total_false_alarms": 115,
+        "per_class": {
+          "Open": {
+            "iou": 0.7711,
+            "instance_recall": 0.9176,
+            "total_instances": 680
+          },
+          "Short": {
+            "iou": 0.8298,
+            "instance_recall": 0.8893,
+            "total_instances": 542
+          },
+          "Mouse bite": {
+            "iou": 0.75,
+            "instance_recall": 0.9115,
+            "total_instances": 678
+          },
+          "Spur": {
+            "iou": 0.7414,
+            "instance_recall": 0.9049,
+            "total_instances": 568
+          },
+          "Copper": {
+            "iou": 0.9611,
+            "instance_recall": 0.9854,
+            "total_instances": 481
+          },
+          "Pin-hole": {
+            "iou": 0.9378,
+            "instance_recall": 0.9705,
+            "total_instances": 509
+          }
+        },
+        "eval_time_sec": 77.62
+      },
+      "Conveyor Misalignment (2.0 px, 0.3 deg)": {
+        "miou_all": 0.8329,
+        "miou_defects": 0.8051,
+        "background_iou": 0.9996,
+        "instance_recall": 0.9462,
+        "instance_precision": 0.9512,
+        "instance_f1": 0.9487,
+        "total_false_alarms": 168,
+        "per_class": {
+          "Open": {
+            "iou": 0.7335,
+            "instance_recall": 0.9044,
+            "total_instances": 680
+          },
+          "Short": {
+            "iou": 0.7925,
+            "instance_recall": 0.8745,
+            "total_instances": 542
+          },
+          "Mouse bite": {
+            "iou": 0.7004,
+            "instance_recall": 0.9071,
+            "total_instances": 678
+          },
+          "Spur": {
+            "iou": 0.7096,
+            "instance_recall": 0.9014,
+            "total_instances": 568
+          },
+          "Copper": {
+            "iou": 0.9628,
+            "instance_recall": 0.9854,
+            "total_instances": 481
+          },
+          "Pin-hole": {
+            "iou": 0.932,
+            "instance_recall": 0.9705,
+            "total_instances": 509
+          }
+        },
+        "eval_time_sec": 76.08
+      },
+      "Stress-Test Jitter (4.0 px, 0.8 deg)": {
+        "miou_all": 0.6956,
+        "miou_defects": 0.645,
+        "background_iou": 0.9989,
+        "instance_recall": 0.9055,
+        "instance_precision": 0.4831,
+        "instance_f1": 0.6301,
+        "total_false_alarms": 3352,
+        "per_class": {
+          "Open": {
+            "iou": 0.6549,
+            "instance_recall": 0.8429,
+            "total_instances": 681
+          },
+          "Short": {
+            "iou": 0.6529,
+            "instance_recall": 0.8508,
+            "total_instances": 543
+          },
+          "Mouse bite": {
+            "iou": 0.2909,
+            "instance_recall": 0.826,
+            "total_instances": 678
+          },
+          "Spur": {
+            "iou": 0.4257,
+            "instance_recall": 0.8292,
+            "total_instances": 568
+          },
+          "Copper": {
+            "iou": 0.9387,
+            "instance_recall": 0.9854,
+            "total_instances": 481
+          },
+          "Pin-hole": {
+            "iou": 0.9071,
+            "instance_recall": 0.9528,
+            "total_instances": 509
+          }
+        },
+        "eval_time_sec": 78.76
+      }
+    },
+    "4ch_lca_diff": {
+      "Aligned (0 px)": {
+        "miou_all": 0.8768,
+        "miou_defects": 0.8563,
+        "background_iou": 0.9997,
+        "instance_recall": 0.9439,
+        "instance_precision": 0.9749,
+        "instance_f1": 0.9592,
+        "total_false_alarms": 84,
+        "per_class": {
+          "Open": {
+            "iou": 0.8228,
+            "instance_recall": 0.9176,
+            "total_instances": 680
+          },
+          "Short": {
+            "iou": 0.8778,
+            "instance_recall": 0.8893,
+            "total_instances": 542
+          },
+          "Mouse bite": {
+            "iou": 0.7498,
+            "instance_recall": 0.8953,
+            "total_instances": 678
+          },
+          "Spur": {
+            "iou": 0.8009,
+            "instance_recall": 0.9049,
+            "total_instances": 568
+          },
+          "Copper": {
+            "iou": 0.9593,
+            "instance_recall": 0.9834,
+            "total_instances": 481
+          },
+          "Pin-hole": {
+            "iou": 0.9275,
+            "instance_recall": 0.9686,
+            "total_instances": 509
+          }
+        },
+        "eval_time_sec": 249.16
+      },
+      "Conveyor Misalignment (2.0 px, 0.3 deg)": {
+        "miou_all": 0.8194,
+        "miou_defects": 0.7894,
+        "background_iou": 0.9995,
+        "instance_recall": 0.919,
+        "instance_precision": 0.961,
+        "instance_f1": 0.9395,
+        "total_false_alarms": 129,
+        "per_class": {
+          "Open": {
+            "iou": 0.7191,
+            "instance_recall": 0.8765,
+            "total_instances": 680
+          },
+          "Short": {
+            "iou": 0.7784,
+            "instance_recall": 0.8708,
+            "total_instances": 542
+          },
+          "Mouse bite": {
+            "iou": 0.6686,
+            "instance_recall": 0.8569,
+            "total_instances": 678
+          },
+          "Spur": {
+            "iou": 0.6823,
+            "instance_recall": 0.8451,
+            "total_instances": 568
+          },
+          "Copper": {
+            "iou": 0.96,
+            "instance_recall": 0.9834,
+            "total_instances": 481
+          },
+          "Pin-hole": {
+            "iou": 0.9279,
+            "instance_recall": 0.9646,
+            "total_instances": 509
+          }
+        },
+        "eval_time_sec": 227.67
+      },
+      "Stress-Test Jitter (4.0 px, 0.8 deg)": {
+        "miou_all": 0.6992,
+        "miou_defects": 0.6492,
+        "background_iou": 0.9991,
+        "instance_recall": 0.8133,
+        "instance_precision": 0.7115,
+        "instance_f1": 0.759,
+        "total_false_alarms": 1141,
+        "per_class": {
+          "Open": {
+            "iou": 0.6064,
+            "instance_recall": 0.6843,
+            "total_instances": 681
+          },
+          "Short": {
+            "iou": 0.5949,
+            "instance_recall": 0.7403,
+            "total_instances": 543
+          },
+          "Mouse bite": {
+            "iou": 0.4998,
+            "instance_recall": 0.7212,
+            "total_instances": 678
+          },
+          "Spur": {
+            "iou": 0.3572,
+            "instance_recall": 0.6937,
+            "total_instances": 568
+          },
+          "Copper": {
+            "iou": 0.9412,
+            "instance_recall": 0.9771,
+            "total_instances": 481
+          },
+          "Pin-hole": {
+            "iou": 0.8958,
+            "instance_recall": 0.9332,
+            "total_instances": 509
+          }
+        },
+        "eval_time_sec": 216.65
+      }
+    }
+  }
+}
