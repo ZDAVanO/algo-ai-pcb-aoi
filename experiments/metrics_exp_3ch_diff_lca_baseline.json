@@ -1,0 +1,21 @@
+[
+    {
+        "experiment_name": "rm-2026-09-21_13-48-exp_3ch_diff_lca_seed=42-enc=resnet18_ic=3_bs=8_lr=0.0001_ts=50_vs=250",
+        "total_training_time_sec": 2050.3145158290863,
+        "total_training_time_min": 34.171908597151436,
+        "avg_epoch_time_sec": 13.329269477526347,
+        "epochs_completed": 150,
+        "gpu_max_allocated_gb": 2.8687896728515625,
+        "gpu_max_reserved_gb": 2.9921875,
+        "gpu_avg_allocated_gb": 2.868775224685669,
+        "gpu_available": true,
+        "gpu_device_name": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+        "final_val_iou": 0.7671677470207214,
+        "final_defect_recall": 0.954674243927002,
+        "final_defect_precision": 0.8319410085678101,
+        "final_defect_f1": 0.889091968536377,
+        "final_class_recall": 0.889616847038269,
+        "final_class_precision": 0.7957868576049805,
+        "final_class_f1": 0.8355987071990967
+    }
+]

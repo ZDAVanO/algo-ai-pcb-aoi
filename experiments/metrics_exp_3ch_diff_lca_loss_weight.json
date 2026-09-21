@@ -1,0 +1,40 @@
+[
+    {
+        "experiment_name": "rm-2026-09-21_11-01-exp_3ch_diff_lca_seed=42-enc=resnet18_ic=3_bs=8_lr=0.0001_ts=4_vs=4",
+        "total_training_time_sec": 2.1753268241882324,
+        "total_training_time_min": 0.036255447069803874,
+        "avg_epoch_time_sec": 1.1812670230865479,
+        "epochs_completed": 1,
+        "gpu_max_allocated_gb": 1.3930339813232422,
+        "gpu_max_reserved_gb": 1.498046875,
+        "gpu_avg_allocated_gb": 1.3930339813232422,
+        "gpu_available": true,
+        "gpu_device_name": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+        "final_val_iou": 0.0049387002363801,
+        "final_defect_recall": 1.0,
+        "final_defect_precision": 0.0,
+        "final_defect_f1": 0.0,
+        "final_class_recall": 0.2222222238779068,
+        "final_class_precision": 0.0,
+        "final_class_f1": 0.0
+    },
+    {
+        "experiment_name": "rm-2026-09-21_13-11-exp_3ch_diff_lca_seed=42-enc=resnet18_ic=3_bs=8_lr=0.0001_ts=50_vs=250",
+        "total_training_time_sec": 2059.14204621315,
+        "total_training_time_min": 34.319034103552504,
+        "avg_epoch_time_sec": 13.352416186332702,
+        "epochs_completed": 150,
+        "gpu_max_allocated_gb": 2.869199752807617,
+        "gpu_max_reserved_gb": 3.072265625,
+        "gpu_avg_allocated_gb": 2.8691795031229654,
+        "gpu_available": true,
+        "gpu_device_name": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+        "final_val_iou": 0.5015668869018555,
+        "final_defect_recall": 0.9541076421737671,
+        "final_defect_precision": 0.672866940498352,
+        "final_defect_f1": 0.7891795039176941,
+        "final_class_recall": 0.8213265538215637,
+        "final_class_precision": 0.6508124470710754,
+        "final_class_f1": 0.709648072719574
+    }
+]
