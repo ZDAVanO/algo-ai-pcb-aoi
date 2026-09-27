@@ -1,4 +1,5 @@
 uv run streamlit run src/main_st.py
+uv run python -m streamlit run src/main_st.py
 
 uv run python -m tensorboard.main --logdir lightning_logs
 

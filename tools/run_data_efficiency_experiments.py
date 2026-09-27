@@ -291,16 +291,34 @@ def main():
     except KeyboardInterrupt:
         print("\n[!] Batch execution interrupted by user (Ctrl+C). Generating partial report...")
 
-    # Calculate statistics and save artifacts
-    stats = compute_statistics(all_records)
-
     summary_json_path = str(base_out_dir / f"summary_ts{args.train_samples}.json")
+    
+    # Load existing records if summary file already exists to prevent data loss on partial runs
+    merged_record_map = {}
+    if os.path.exists(summary_json_path):
+        try:
+            with open(summary_json_path, "r", encoding="utf-8") as f:
+                existing_data = json.load(f)
+                for r in existing_data.get("records", []):
+                    merged_record_map[(r["experiment"], r["seed"])] = r
+        except Exception as e:
+            print(f"[!] Warning: Could not read existing summary file: {e}")
+            
+    # Update with new records from this execution
+    for r in all_records:
+        merged_record_map[(r["experiment"], r["seed"])] = r
+        
+    combined_records = list(merged_record_map.values())
+
+    # Calculate statistics and save artifacts
+    stats = compute_statistics(combined_records)
+
     with open(summary_json_path, "w", encoding="utf-8") as f:
-        json.dump({"summary": stats, "records": all_records}, f, indent=4)
+        json.dump({"summary": stats, "records": combined_records}, f, indent=4)
     print(f"\n[OK] Summary JSON saved to: {summary_json_path}")
 
     report_md_path = str(base_out_dir / f"report_ts{args.train_samples}.md")
-    generate_markdown_report(all_records, stats, args.train_samples, args.val_samples, report_md_path)
+    generate_markdown_report(combined_records, stats, args.train_samples, args.val_samples, report_md_path)
 
     total_time_min = (time.time() - start_all) / 60.0
     print("\n" + "="*92)
