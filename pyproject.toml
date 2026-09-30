@@ -87,3 +87,8 @@ explicit = true
 torch = { index = "pytorch-cu121" }
 torchvision = { index = "pytorch-cu121" }
 
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
