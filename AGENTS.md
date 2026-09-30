@@ -11,18 +11,29 @@ The project investigates whether augmenting raw 2-channel inputs (`test`, `ref`)
 
 ## High-Level Structure
 - `src/` — Core codebase:
-  - Global configuration, preset registry, and paths.
-  - Dataset loaders and precomputed `.npy` caching.
-  - Classical image processing, LCA, and multi-channel feature builder.
-  - Model definitions, training loop (`train.py`), and evaluation metrics.
-  - Streamlit application (`main_st.py`) for visual dataset exploration, feature inspection, and inference.
+  - Global configuration, preset registry, and paths (`config.py`, `config_st.py`).
+  - Dataset loaders and precomputed `.npy` caching (`datasets.py`, `precompute_cache.py`).
+  - Classical image processing, LCA, multi-channel feature builder, and misalignment utilities (`src/image_processing/`).
+  - Model definitions and training loops (`train.py`, `train_guided.py`, `train_misaligned.py`).
+  - Pixel and multiclass instance evaluation metrics (`metrics.py`, `resource_monitor.py`).
+  - Streamlit applications: visual dataset/defect explorer (`main_st.py`) and misalignment robustness dashboard (`misalignment_st.py`).
+- `tools/` — CLI evaluation, benchmark runners, and experiment orchestrators:
+  - `eval_per_class.py`: Per-class segmentation and defect-instance evaluation matrix.
+  - `eval_pure_opencv.py`: Pure classical OpenCV baseline benchmark.
+  - `compare_misaligned_models.py`: 500-sample geometric robustness evaluation.
+  - `run_data_efficiency_experiments.py`: Data-efficiency and small-data ablation runner (ts50).
+  - `run_all_experiments.py`: Batch training orchestrator across experiment presets.
+- `tests/` — Test suite for end-to-end pipeline, dynamic-channel U-Net, feature builder, and metrics.
 - `data/` — DeepPCB dataset images and bounding-box annotations.
 - `data_cache/` — Precomputed multi-channel tensors per experiment for fast epoch loading.
 - `checkpoints/` — Model weights (`.ckpt` / `.pth`), organized by experiment name.
-- `runs/` — TensorBoard training logs per experiment.
-- `experiments/` — Experiment logs, training histories, and metric summaries.
+- `runs/` & `lightning_logs/` — Training logs and TensorBoard records.
+- `experiments/` — Experiment logs, metric summaries, and benchmark reports (`REPORT_*.md`).
 - `archive/` — Historical scripts and legacy prototypes.
 
 ## Environment & Tooling Conventions
 - Always run Python commands and scripts via `uv` (e.g. `uv run python ...`).
-- Streamlit app runs via `uv run python -m streamlit run src/main_st.py --server.port 8080`.
+- Run the test suite via `uv run pytest`.
+- Main Streamlit app: `uv run python -m streamlit run src/main_st.py --server.port 8080`.
+- Misalignment dashboard: `uv run python -m streamlit run src/misalignment_st.py --server.port 8081`.
+- TensorBoard: `uv run python -m tensorboard.main --logdir lightning_logs`.
