@@ -77,13 +77,13 @@ def load_model(model_path, in_channels: int = None):
 
     model = create_unet_model(in_channels=in_channels)
     
-    # Логіка завантаження ваг залежно від формату
+    # Load model weights depending on format
     if model_path.endswith(".ckpt"):
-        # Завантаження чекпоінту Lightning
+        # Load Lightning checkpoint
         checkpoint = torch.load(model_path, map_location=DEVICE, weights_only=False)
         state_dict = checkpoint["state_dict"]
         
-        # LightningModule додає префікс "model." до ключів, якщо модель збережена як self.model
+        # LightningModule adds prefix "model." to keys if the model was saved as self.model
         new_state_dict = {}
         for k, v in state_dict.items():
             if k.startswith("model."):
@@ -93,7 +93,7 @@ def load_model(model_path, in_channels: int = None):
         
         model.load_state_dict(new_state_dict)
     else:
-        # Стандартне завантаження .pth
+        # Standard PyTorch .pth loading
         model.load_state_dict(torch.load(model_path, map_location=DEVICE, weights_only=False))
 
     model.to(DEVICE)
@@ -154,10 +154,10 @@ with st.sidebar:
         
         if st.button("Scan for Files"):
             with st.spinner("Scanning...", show_time=True):
-                # Використовуємо наш клас. stage='inference' дозволяє бачити файли без масок
+                # Use dataset class in inference mode to inspect pairs without requiring masks
                 ds = DeepPCBDataset(root_dir=root_dir, stage='inference')
                 
-                # Зберігаємо список словників (samples) у session_state
+                # Store sample dictionary list in session_state
                 st.session_state['dataset_pairs'] = ds.samples
 
                 st.success(f"Found {len(ds)} valid pairs.")
@@ -207,7 +207,7 @@ tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
 
 # if not (img1 and img2):
 #     st.info("upload/select two images to proceed.")
-#     st.stop()  # Зупиняє виконання Streamlit-коду далі
+#     st.stop()  # Stop further Streamlit execution
 
 
 
@@ -222,7 +222,7 @@ if (img1 and img2):
 with tab1:
     # if (img1 and img2):
     if (img2):
-        # Вимірюємо час скелетизації для обох зображень
+        # Measure skeletonization time
         start_time_skel = time.time()
         # processed1 = iu.process_pcb_skeleton(img1_np, invert=True)
         processed2 = iu.process_pcb_skeleton(img2_np, invert=True)
@@ -237,7 +237,7 @@ with tab1:
         m_col2.image(processed2['skeleton'].astype(np.uint8) * 255, caption="Skeleton Image 2", channels="GRAY")
         m_col3.image(processed2['result_rgb'], caption="Result Image 2", channels="RGB")
 
-        # Вивід часу скелетизації
+        # Display skeletonization time
         st.info(f"process_pcb_skeleton took {elapsed_time_skel:.3f} s")
 
 # MARK: Tab 2
@@ -433,11 +433,11 @@ with tab3:
         # Model selection
         model_files = []
         
-        # 1. Старі .pth файли в поточній папці
+        # 1. Legacy .pth files in current directory
         if os.path.exists('.'):
             model_files.extend([f for f in os.listdir('.') if f.endswith('.pth')])
             
-        # 2. Нові .ckpt файли в папці checkpoints (включно з підпапками експериментів)
+        # 2. Modern .ckpt files in checkpoints directory (including experiment subfolders)
         if os.path.exists(cfg.CHECKPOINTS_DIR):
             ckpt_files = sorted(glob.glob(os.path.join(cfg.CHECKPOINTS_DIR, "**", "*.ckpt"), recursive=True))
             model_files.extend(ckpt_files)
@@ -446,12 +446,12 @@ with tab3:
             st.write("")
             st.write("")
             filter_compatible = st.checkbox(
-                f"Тільки {cfg.IN_CHANNELS}ch моделі", 
+                f"Only {cfg.IN_CHANNELS}ch models", 
                 value=True,
-                help=f"Показувати тільки чекпоінти, навчені для {cfg.IN_CHANNELS} каналів (поточний експеримент: {cfg.ACTIVE_EXPERIMENT})"
+                help=f"Show only checkpoints trained for {cfg.IN_CHANNELS} channels (current experiment: {cfg.ACTIVE_EXPERIMENT})"
             )
 
-        # Розділяємо на сумісні та несумісні для поточного експерименту
+        # Split into compatible and incompatible models for current experiment
         compatible_files = []
         incompatible_files = []
         for mf in model_files:
@@ -461,7 +461,7 @@ with tab3:
             else:
                 incompatible_files.append(mf)
 
-        # Список для показу в selectbox
+        # Options for selectbox
         available_choices = compatible_files if filter_compatible else (compatible_files + incompatible_files)
 
         def format_model_label(model_path):
@@ -478,24 +478,24 @@ with tab3:
 
         with col_model_1:
             if not available_choices and filter_compatible:
-                st.info(f"ℹ️ Не знайдено чекпоінтів для {cfg.IN_CHANNELS}-канального експерименту (`{cfg.ACTIVE_EXPERIMENT}`). Зніміть галочку праворуч, щоб переглянути всі файли.")
+                st.info(f"ℹ️ No checkpoints found for {cfg.IN_CHANNELS}-channel experiment (`{cfg.ACTIVE_EXPERIMENT}`). Uncheck the filter on the right to browse all files.")
                 selected_model_file = "None"
             else:
                 selected_model_file = st.selectbox(
-                    f"Select Model (потрібно {cfg.IN_CHANNELS} каналів для `{cfg.ACTIVE_EXPERIMENT}`)", 
+                    f"Select Model (requires {cfg.IN_CHANNELS} channels for `{cfg.ACTIVE_EXPERIMENT}`)", 
                     ["None"] + available_choices,
                     format_func=format_model_label
                 )
 
         if selected_model_file != "None":
-            # Перевірка сумісності перед запуском інференсу
+            # Channel compatibility check prior to inference
             model_ch = get_checkpoint_in_channels(selected_model_file)
             if model_ch is not None and model_ch != cfg.IN_CHANNELS:
                 st.error(
-                    f"⛔ **Невідповідність архітектури каналів!**\n\n"
-                    f"- Вибрана модель розрахована на: **{model_ch}** входів.\n"
-                    f"- Поточний експеримент `{cfg.ACTIVE_EXPERIMENT}` подає: **{cfg.IN_CHANNELS}** входів: `{list(cfg.ACTIVE_CHANNELS)}`.\n\n"
-                    f"👉 Оберіть модель із позначкою `✅ [{cfg.IN_CHANNELS}ch]` або змініть пресет у бічній панелі (Sidebar)."
+                    f"⛔ **Channel Architecture Mismatch!**\n\n"
+                    f"- Selected model expects: **{model_ch}** inputs.\n"
+                    f"- Current experiment `{cfg.ACTIVE_EXPERIMENT}` provides: **{cfg.IN_CHANNELS}** inputs: `{list(cfg.ACTIVE_CHANNELS)}`.\n\n"
+                    f"👉 Select a model labeled with `✅ [{cfg.IN_CHANNELS}ch]` or switch presets in the Sidebar."
                 )
                 st.stop()
 
@@ -510,17 +510,17 @@ with tab3:
             start_time = time.time()
             with torch.no_grad():
                 output = model(input_tensor)
-                # ЗМІНА: Отримуємо клас з найбільшою ймовірністю (Argmax)
+                # Obtain class with highest probability (Argmax)
                 # output shape: (1, 7, H, W) -> (H, W)
                 pred_mask = torch.argmax(output, dim=1).cpu().squeeze().numpy()
 
             st.write(f"Inference time: `{time.time() - start_time:.4f} s`")
 
             # 3. Visualization (Color map)
-            # Створимо кольорову карту для відображення
+            # Create color map for visualization
             colors = cfg.get_color_palette()
 
-            # Перетворюємо індекси класів у RGB картинку
+            # Map class indices into RGB image
             color_result = colors[pred_mask.astype(int)]
 
             col_res1, col_res2, col_res3, col_res4 = st.columns(4)
@@ -532,7 +532,7 @@ with tab3:
             col_res1.image(img1_np, caption=f"Input 1 (Test) ({img1_np.shape[1]}x{img1_np.shape[0]})")
             
             
-            # # Легенда
+            # # Legend
             # col_res2.markdown(cfg.get_legend_markdown(), unsafe_allow_html=True)
 
             # MARK: Inference Benchmark & Profiling
@@ -798,7 +798,7 @@ with tab4:
                     parts = line.strip().split()
                     if len(parts) == 5:
                         x1, y1, x2, y2, cls = map(int, parts)
-                        color = (0, 255, 0)  # Можна зробити різні кольори для різних класів
+                        color = (0, 255, 0)  # Distinct color can be assigned per class
                         cv2.rectangle(test_img_g_bgr, (x1, y1), (x2, y2), color, 2)
                         cv2.putText(test_img_g_bgr, str(cls), (x1, y1-5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1)
 
@@ -908,7 +908,7 @@ with tab6:
         t6_col1.image(img1_np, caption="Input 1 (Test)")
         t6_col2.image(img2_np, caption="Input 2 (Ref)")
 
-        # --- Додаємо повну маску дефектів під перші два зображення ---
+        # --- Add full defect mask below the first two images ---
         defect_mask = None
         vis_mask = None
         mask_patches = None
@@ -937,7 +937,7 @@ with tab6:
         show_patches_grid(patches1, t6_col1)
         show_patches_grid(patches2, t6_col2)
 
-        # --- Додаємо патчі маски під повною маскою ---
+        # --- Add mask patches below the full mask ---
         if vis_mask is not None:
             mask_patches = get_patches(vis_mask, patch_size=256, overlap=64)
             show_patches_grid(mask_patches, t6_col3)
@@ -946,20 +946,20 @@ with tab6:
 # MARK: Tab 7 - Feature Explorer (All Channels)
 with tab7:
     if not (img1 and img2):
-        st.info("Будь ласка, завантажте зображення або оберіть пару з датасету в бічній панелі.")
+        st.info("Please upload images or select a pair from the dataset in the sidebar.")
     else:
         st.header("🔬 Feature Explorer")
-        st.caption(f"Динамічний огляд усіх каналів, зареєстрованих у `PCBFeatureBuilder`. Активний експеримент: `{cfg.ACTIVE_EXPERIMENT}` ({cfg.IN_CHANNELS}ch)")
+        st.caption(f"Dynamic inspection of all channels registered in `PCBFeatureBuilder`. Active experiment: `{cfg.ACTIVE_EXPERIMENT}` ({cfg.IN_CHANNELS}ch)")
 
         enable_feature_explorer = st.toggle(
-            "Згенерувати та показати всі канали", 
+            "Generate and display all channels", 
             value=False, 
             key="fe_enable_toggle",
-            help="Увімкніть, щоб обчислити та переглянути всі наявні канали. За замовчуванням вимкнено для економії ресурсів CPU."
+            help="Enable to compute and inspect all available channels. Disabled by default to save CPU resources."
         )
 
         if not enable_feature_explorer:
-            st.info("💡 Увімкніть перемикач вище, щоб згенерувати та переглянути всі доступні канали. За замовчуванням генерація вимкнена, щоб не навантажувати процесор при роботі в інших вкладках.")
+            st.info("💡 Enable the toggle above to generate and inspect all available channels. Disabled by default to conserve CPU resources while using other tabs.")
         else:
             builder = PCBFeatureBuilder(img1_np, img2_np, size=cfg.IMAGE_SIZE)
             all_channels = builder.available_channels
@@ -970,7 +970,7 @@ with tab7:
                 cols = st.columns(cols_per_row)
                 for j, ch_name in enumerate(batch):
                     is_active = ch_name in cfg.ACTIVE_CHANNELS
-                    badge = "🟢 В поточному пресеті" if is_active else "⚪ Не використовується"
+                    badge = "🟢 In Active Preset" if is_active else "⚪ Not In Preset"
 
                     t0 = time.time()
                     ch_img = builder.get_channel(ch_name)
@@ -978,8 +978,8 @@ with tab7:
 
                     with cols[j]:
                         st.markdown(f"#### `{ch_name}`")
-                        st.caption(f"Статус: **{badge}** | ⏱️ `{calc_time:.1f} ms`")
-                        st.image(ch_img, caption=f"Розмірність: {ch_img.shape} | max: {ch_img.max():.2f}", width="stretch")
+                        st.caption(f"Status: **{badge}** | ⏱️ `{calc_time:.1f} ms`")
+                        st.image(ch_img, caption=f"Shape: {ch_img.shape} | max: {ch_img.max():.2f}", width="stretch")
 
 
 

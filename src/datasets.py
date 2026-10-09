@@ -28,7 +28,7 @@ class DeepPCBDataset(Dataset):
     def _scan_directory(self, root_dir):
         ext = cfg.DATASET_IMAGE_EXTENSION
         
-        # 1. Шукаємо всі файли
+        # 1. Search for all files
         test_paths = sorted(glob.glob(os.path.join(root_dir, "**", f"*_test.{ext}"), recursive=True))
         temp_paths = sorted(glob.glob(os.path.join(root_dir, "**", f"*_temp.{ext}"), recursive=True))
         mask_paths = sorted(glob.glob(os.path.join(root_dir, "**", "*_mask.png"), recursive=True))
@@ -42,10 +42,10 @@ class DeepPCBDataset(Dataset):
         mask_dict = {get_base(p, "_mask.png"): p for p in mask_paths}
         ann_dict = {get_base(p, ".txt"): p for p in ann_paths}
 
-        # 2. Знаходимо спільні ключі (Test + Template обов'язкові)
+        # 2. Find common keys (Test + Template are required)
         common_keys = set(test_dict.keys()) & set(temp_dict.keys())
 
-        # Якщо це тренування, нам обов'язково треба маски
+        # If training stage, ground-truth masks are required
         if self.stage == 'train':
             common_keys = common_keys & set(mask_dict.keys())
         
@@ -55,7 +55,7 @@ class DeepPCBDataset(Dataset):
                 'id': k,
                 'test_path': test_dict[k],
                 'temp_path': temp_dict[k],
-                'mask_path': mask_dict.get(k, None), # Може бути None для inference
+                'mask_path': mask_dict.get(k, None), # Can be None for inference
                 'annotation_path': ann_dict.get(k, None)
             }
             self.samples.append(sample)
@@ -93,7 +93,7 @@ class DeepPCBDataset(Dataset):
             test_img = cv2.imread(sample['test_path'], cv2.IMREAD_GRAYSCALE)
             ref_img = cv2.imread(sample['temp_path'], cv2.IMREAD_GRAYSCALE)
             
-            # Підготовка входу згідно з активним експериментом
+            # Prepare multichannel input according to active experiment preset
             combined_np = prepare_multichannel_input(
                 test_img, 
                 ref_img, 
@@ -125,7 +125,7 @@ class DeepPCBDataset(Dataset):
             mask_img = cv2.imread(sample['mask_path'], cv2.IMREAD_GRAYSCALE)
             mask_img = cv2.resize(mask_img, cfg.IMAGE_SIZE, interpolation=cv2.INTER_NEAREST)
         else:
-            # Якщо маски немає, створюємо пусту (для сумісності коду)
+            # If mask is missing, create empty zeros mask (for code compatibility)
             mask_img = torch.zeros(cfg.IMAGE_SIZE, dtype=torch.long).numpy()
 
         # Augmentation (always apply on loaded data)
