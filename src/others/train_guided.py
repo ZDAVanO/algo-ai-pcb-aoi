@@ -15,8 +15,8 @@ import torchmetrics
 import config as cfg
 from datasets import DeepPCBDataset
 from model_setup import create_unet_model, get_train_augmentations
-from attention_gated_unet import AttentionGatedUNet
-from guided_losses import HeuristicGuidedCombinedLoss
+from others.attention_gated_unet import AttentionGatedUNet
+from others.guided_losses import HeuristicGuidedCombinedLoss
 from resource_monitor import ResourceMonitorCallback
 from metrics import InstanceDefectEvaluator
 

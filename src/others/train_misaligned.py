@@ -24,7 +24,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 import config as cfg
 from model_setup import create_unet_model, get_train_augmentations
 from image_processing.input_builder import prepare_multichannel_input
-from image_processing.misalignment_utils import apply_misalignment
+from others.misalignment_utils import apply_misalignment
 from datasets import DeepPCBDataset
 
 

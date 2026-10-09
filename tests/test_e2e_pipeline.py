@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 
 from src.image_processing.input_builder import prepare_multichannel_input
-from src.image_processing.misalignment_utils import apply_misalignment
+from others.misalignment_utils import apply_misalignment
 from src.model_setup import create_unet_model
 from src.metrics import evaluate_single_mask, InstanceDefectEvaluator
 

@@ -16,7 +16,7 @@ from datasets import DeepPCBDataset
 from image_processing.ImageUtils import ImageUtils as iu
 from image_processing.input_builder import PCBFeatureBuilder, prepare_multichannel_input
 from image_processing.mask_generator import generate_mask
-from image_processing.misalignment_utils import (
+from others.misalignment_utils import (
     apply_misalignment,
     estimate_phase_correlation,
     compensate_translation,

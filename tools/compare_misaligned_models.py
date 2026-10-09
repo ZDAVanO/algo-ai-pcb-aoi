@@ -36,7 +36,7 @@ import config as cfg
 from model_setup import create_unet_model
 from datasets import DeepPCBDataset
 from image_processing.input_builder import prepare_multichannel_input
-from image_processing.misalignment_utils import apply_misalignment
+from others.misalignment_utils import apply_misalignment
 from metrics import evaluate_single_mask
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
