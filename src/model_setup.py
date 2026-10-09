@@ -5,9 +5,6 @@ import albumentations as A
 import config as cfg
 
 
-# from siamese_unet import SiameseMultiStreamUNet
-# from siamese_multistream_unet import SiameseMultiStreamUNet
-
 # MARK: create_unet_model
 def create_unet_model(in_channels: int = None, encoder_name: str = None):
     if in_channels is None:
@@ -17,25 +14,11 @@ def create_unet_model(in_channels: int = None, encoder_name: str = None):
 
     model = smp.Unet(
         encoder_name=encoder_name,
-        encoder_weights=None, 
-        # encoder_weights="imagenet",
-        in_channels=in_channels, 
-        classes=len(cfg.DEFECT_CLASSES), 
-        activation=None, 
-        # decoder_dropout=0.2,
-        # decoder_attention_type='scse',
+        encoder_weights=None,
+        in_channels=in_channels,
+        classes=len(cfg.DEFECT_CLASSES),
+        activation=None,
     )
-
-    # model = SiameseMultiStreamUNet(
-    #     manual_channels=3, 
-    #     num_classes=len(cfg.DEFECT_CLASSES)
-    # )
-
-    # math_channels=2 (c_diff_lost_lca, c_diff_added_lca)
-    # model = SiameseMultiStreamUNet(
-    #     math_channels=2, 
-    #     num_classes=len(cfg.DEFECT_CLASSES)
-    # )
 
     return model
 

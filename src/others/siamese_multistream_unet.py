@@ -18,7 +18,7 @@ class DoubleConv(nn.Module):
 
 
 class EncoderBlock(nn.Module):
-    """Щоб не дублювати код, винесемо блок енкодера окремо"""
+    """Reusable convolutional encoder block with max pooling."""
     def __init__(self, in_channels, out_channels):
         super().__init__()
         self.conv = DoubleConv(in_channels, out_channels)
@@ -35,7 +35,7 @@ class SiameseMultiStreamUNet(nn.Module):
         super().__init__()
         
         # ==========================================
-        # 1. SIAMESE ENCODER (Спільний для Test і Ref)
+        # 1. SIAMESE ENCODER (Shared for Test & Ref)
         # ==========================================
         self.vis_enc1 = EncoderBlock(1, 32)
         self.vis_enc2 = EncoderBlock(32, 64)
@@ -43,7 +43,7 @@ class SiameseMultiStreamUNet(nn.Module):
         self.vis_enc4 = EncoderBlock(128, 256)
         
         # ==========================================
-        # 2. MATH ENCODER (Окремий для ваших фічей)
+        # 2. MATH ENCODER (Separate for auxiliary features)
         # ==========================================
         self.math_enc1 = EncoderBlock(math_channels, 32)
         self.math_enc2 = EncoderBlock(32, 64)
@@ -51,13 +51,13 @@ class SiameseMultiStreamUNet(nn.Module):
         self.math_enc4 = EncoderBlock(128, 256)
         
         # ==========================================
-        # BOTTLENECK (Склейка на самому дні)
-        # Вхід: 256 (Test) + 256 (Ref) + 256 (Math) = 768
+        # BOTTLENECK (Concatenation at lowest resolution)
+        # Input: 256 (Test) + 256 (Ref) + 256 (Math) = 768
         # ==========================================
         self.bottleneck = DoubleConv(768, 512)
         
         # ==========================================
-        # DECODER (Late Fusion на кожному рівні)
+        # DECODER (Late Fusion across scale levels)
         # ==========================================
         self.up4 = nn.ConvTranspose2d(512, 256, kernel_size=2, stride=2)
         # 256(Up) + 256(Test) + 256(Ref) + 256(Math) = 1024
@@ -79,23 +79,23 @@ class SiameseMultiStreamUNet(nn.Module):
 
     def forward(self, x):
         # x shape: (B, C, H, W)
-        x_test = x[:, 0:1, :, :]   # Канал 0: Test
-        x_ref = x[:, 1:2, :, :]    # Канал 1: Ref
-        x_math = x[:, 2:, :, :]    # Канали 2+
+        x_test = x[:, 0:1, :, :]   # Channel 0: Test
+        x_ref = x[:, 1:2, :, :]    # Channel 1: Ref
+        x_math = x[:, 2:, :, :]    # Channels 2+: Math features
         
-        # --- Прогін Test картинки через Siamese Encoder ---
+        # --- Pass Test image through Siamese Encoder ---
         t1, p_t1 = self.vis_enc1(x_test)
         t2, p_t2 = self.vis_enc2(p_t1)
         t3, p_t3 = self.vis_enc3(p_t2)
         t4, p_t4 = self.vis_enc4(p_t3)
         
-        # --- Прогін Ref картинки через ТОЙ САМИЙ Siamese Encoder ---
+        # --- Pass Ref image through shared Siamese Encoder ---
         r1, p_r1 = self.vis_enc1(x_ref)
         r2, p_r2 = self.vis_enc2(p_r1)
         r3, p_r3 = self.vis_enc3(p_r2)
         r4, p_r4 = self.vis_enc4(p_r3)
         
-        # --- Прогін Математики через Math Encoder ---
+        # --- Pass Math channels through Math Encoder ---
         m1, p_m1 = self.math_enc1(x_math)
         m2, p_m2 = self.math_enc2(p_m1)
         m3, p_m3 = self.math_enc3(p_m2)

@@ -13,10 +13,11 @@ The project investigates whether augmenting raw 2-channel inputs (`test`, `ref`)
 - `src/` — Core codebase:
   - Global configuration, preset registry, and paths (`config.py`, `config_st.py`).
   - Dataset loaders and precomputed `.npy` caching (`datasets.py`, `precompute_cache.py`).
-  - Classical image processing, LCA, multi-channel feature builder, and misalignment utilities (`src/image_processing/`).
-  - Model definitions and training loops (`train.py`, `train_guided.py`, `train_misaligned.py`).
+  - Classical image processing, LCA, and multi-channel feature builder (`src/image_processing/`).
+  - Model definitions and training loops (`train.py`, `model_setup.py`).
   - Pixel and multiclass instance evaluation metrics (`metrics.py`, `resource_monitor.py`).
-  - Streamlit applications: visual dataset/defect explorer (`main_st.py`) and misalignment robustness dashboard (`misalignment_st.py`).
+  - Streamlit application: visual dataset/defect explorer (`main_st.py`).
+  - Specialized & exploratory experiments (`src/others/`: `train_guided.py`, `train_misaligned.py`, `misalignment_st.py`, `attention_gated_unet.py`, `guided_losses.py`, `misalignment_utils.py`).
 - `tools/` — CLI evaluation, benchmark runners, and experiment orchestrators:
   - `eval_per_class.py`: Per-class segmentation and defect-instance evaluation matrix.
   - `eval_pure_opencv.py`: Pure classical OpenCV baseline benchmark.
