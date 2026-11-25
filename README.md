@@ -31,6 +31,16 @@ uv run python src/train.py --experiment exp_2ch_baseline --epochs 50
 uv run python src/train.py --experiment exp_4ch_lca_diff --epochs 50
 ```
 
+## Pretrained Checkpoints
+
+Pretrained U-Net (`resnet18`) checkpoints for the main ablation experiments (`ts=250`) and few-shot runs (`ts=50`) are hosted on Hugging Face:
+- **Model Repository:** [ZDAVanO/pcb-aoi-unet](https://huggingface.co/ZDAVanO/pcb-aoi-unet)
+
+Download the checkpoints into `checkpoints/` before running the Streamlit app:
+```bash
+uv run --with huggingface_hub hf download ZDAVanO/pcb-aoi-unet --local-dir checkpoints
+```
+
 ## Experiment Presets
 
 | Preset | Channels | Description |
