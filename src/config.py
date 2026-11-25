@@ -17,28 +17,28 @@ EXPERIMENT_PRESETS = {
     # 2 channels (End-to-End Baseline: raw test and reference images)
     "exp_2ch_baseline":  ["test", "ref"],
 
-    # 2 channels (True Negative Control: only golden template, zero defect information)
-    "exp_2ch_only_ref":  ["ref", "edges_mask"],
+    # # 2 channels (True Negative Control: only golden template, zero defect information)
+    # "exp_2ch_only_ref":  ["ref", "edges_mask"],
 
     # 3 channels (Attention / anomaly hints)
-    "exp_3ch_diff":      ["test", "ref", "diff_clean"],
-    "exp_3ch_lca":       ["test", "ref", "lca"],
+    # "exp_3ch_diff":      ["test", "ref", "diff_clean"],
+    # "exp_3ch_lca":       ["test", "ref", "lca"],
     "exp_3ch_diff_lca":  ["test", "ref", "diff_lca"],
 
-    # 3 channels (Negative Control: ambiguous LCA diff without test image - no defect sign)
-    "exp_3ch_ambiguous_lca": ["ref", "diff_lca", "edges_mask"],
+    # # 3 channels (Negative Control: ambiguous LCA diff without test image - no defect sign)
+    # "exp_3ch_ambiguous_lca": ["ref", "diff_lca", "edges_mask"],
 
-    # 3 channels (Negative Control 1: Only defective PCB geometry, no reference template)
-    "exp_3ch_no_ref":        ["test", "dist_test", "skel_test"],
+    # # 3 channels (Negative Control 1: Only defective PCB geometry, no reference template)
+    # "exp_3ch_no_ref":        ["test", "dist_test", "skel_test"],
 
-    # 3 channels (Negative Control 2: Only anomaly difference maps, no board context)
-    "exp_3ch_only_diff":     ["diff_clean", "lca", "diff_lca"],
+    # # 3 channels (Negative Control 2: Only anomaly difference maps, no board context)
+    # "exp_3ch_only_diff":     ["diff_clean", "lca", "diff_lca"],
 
     # 4 channels (Semantic defect separation: missing vs added copper with LCA)
     "exp_4ch_lca_diff":  ["test", "ref", "diff_lost_lca", "diff_added_lca"],
 
     # 5 channels (Geometric / structural context)
-    "exp_5ch_edges":     ["test", "ref", "diff_lost_lca", "diff_added_lca", "edges_mask"],
+    # "exp_5ch_edges":     ["test", "ref", "diff_lost_lca", "diff_added_lca", "edges_mask"],
     "exp_5ch_skel":      ["test", "ref", "diff_lost_lca", "diff_added_lca", "skel_ref"],
 }
 
