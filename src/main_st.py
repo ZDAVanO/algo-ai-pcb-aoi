@@ -164,18 +164,43 @@ with st.sidebar:
         
         if 'dataset_pairs' in st.session_state and st.session_state['dataset_pairs']:
             pairs = st.session_state['dataset_pairs']
-            
-            # Helper for display name
-            def get_pair_label(p):
-                # parent = os.path.basename(os.path.dirname(p['test_path']))
-                # return f"{parent}/{p['id']}"
-                return f"{p['id']}"
 
+            # Reconstruct exact deterministic train/val/test split from train.py (seed=42)
+            masked_ids = [p['id'] for p in pairs if p.get('mask_path')]
+            split_by_id = {}
+            if masked_ids:
+                gen = torch.Generator().manual_seed(42)
+                perm = torch.randperm(len(masked_ids), generator=gen).tolist()
+                tr_n = min(cfg.TRAIN_SAMPLES, len(masked_ids))
+                val_off = max(250, tr_n)
+                val_n = min(cfg.VAL_SAMPLES, len(masked_ids) - val_off)
+                if val_off + val_n > len(masked_ids):
+                    val_off = tr_n
+                    val_n = min(cfg.VAL_SAMPLES, len(masked_ids) - val_off)
+                train_ids = {masked_ids[idx] for idx in perm[:tr_n]}
+                val_ids = {masked_ids[idx] for idx in perm[val_off:val_off + val_n]}
+                for pid in masked_ids:
+                    if pid in train_ids:
+                        split_by_id[pid] = "TRAIN"
+                    elif pid in val_ids:
+                        split_by_id[pid] = "VAL"
+                    else:
+                        split_by_id[pid] = "TEST"
 
-            # pair_options = {get_pair_label(p): p for p in pairs}
-            # pair_options = {str(i + 1): p for i, p in enumerate(pairs)}
-            pair_options = {f"{i + 1}: {get_pair_label(p)}": p for i, p in enumerate(pairs)}
-            
+            split_filter = st.selectbox(
+                "Split Filter (seed=42)",
+                ["All", "TEST (Unseen)", "VAL", "TRAIN"],
+                index=0,
+                help="Matches train.py split: TRAIN = 0..250, VAL = 250..500, TEST = 500+ (never seen by the model)."
+            )
+
+            filtered_pairs = []
+            for i, p in enumerate(pairs):
+                tag = split_by_id.get(p['id'], "TEST")
+                if split_filter == "All" or split_filter.startswith(tag):
+                    filtered_pairs.append((i, tag, p))
+
+            pair_options = {f"{i + 1}: [{tag}] {p['id']}": p for i, tag, p in filtered_pairs}
 
             selected_keys = st.multiselect(f"Select Sample ({len(pair_options)})", options=list(pair_options.keys()))
             if selected_keys:
@@ -189,8 +214,8 @@ with st.sidebar:
                 img2 = Image.open(temp_path)
 
 
-    with st.expander("Legend", expanded=True):
-        st.markdown(cfg.get_legend_markdown(), unsafe_allow_html=True)
+    # st.markdown("**Legend**")
+    st.markdown(cfg.get_legend_markdown(), unsafe_allow_html=True)
 
 
     

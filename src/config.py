@@ -138,12 +138,12 @@ def get_color_palette():
     return np.array(colors, dtype=np.uint8)
 
 def get_legend_markdown():
-    md = ""
+    lines = []
     for i, (name, color) in DEFECT_CLASSES.items():
         if i == 0: continue 
         rgb_str = f"rgb({color[0]}, {color[1]}, {color[2]})"
-        md += f"- <span style='color:{rgb_str}'>■</span> {i} - {name}\n"
-    return md
+        lines.append(f"<span style='color:{rgb_str}'>■</span> {i} - {name}")
+    return "<br>".join(lines)
 
 
 
