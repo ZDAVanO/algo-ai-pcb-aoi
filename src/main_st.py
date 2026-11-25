@@ -195,14 +195,14 @@ with st.sidebar:
 
     
 
-tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
     "Skeletonization", 
     "Difference", 
     "Multichannel Input", 
     "Mask Generator", 
     "Augmentation Preview",
     "Patch Viewer",
-    "Feature Explorer",
+    # "Feature Explorer",
 ])
 
 # if not (img1 and img2):
@@ -944,42 +944,42 @@ with tab6:
 
 
 # MARK: Tab 7 - Feature Explorer (All Channels)
-with tab7:
-    if not (img1 and img2):
-        st.info("Please upload images or select a pair from the dataset in the sidebar.")
-    else:
-        st.header("🔬 Feature Explorer")
-        st.caption(f"Dynamic inspection of all channels registered in `PCBFeatureBuilder`. Active experiment: `{cfg.ACTIVE_EXPERIMENT}` ({cfg.IN_CHANNELS}ch)")
-
-        enable_feature_explorer = st.toggle(
-            "Generate and display all channels", 
-            value=False, 
-            key="fe_enable_toggle",
-            help="Enable to compute and inspect all available channels. Disabled by default to save CPU resources."
-        )
-
-        if not enable_feature_explorer:
-            st.info("💡 Enable the toggle above to generate and inspect all available channels. Disabled by default to conserve CPU resources while using other tabs.")
-        else:
-            builder = PCBFeatureBuilder(img1_np, img2_np, size=cfg.IMAGE_SIZE)
-            all_channels = builder.available_channels
-
-            cols_per_row = 3
-            for i in range(0, len(all_channels), cols_per_row):
-                batch = all_channels[i:i + cols_per_row]
-                cols = st.columns(cols_per_row)
-                for j, ch_name in enumerate(batch):
-                    is_active = ch_name in cfg.ACTIVE_CHANNELS
-                    badge = "🟢 In Active Preset" if is_active else "⚪ Not In Preset"
-
-                    t0 = time.time()
-                    ch_img = builder.get_channel(ch_name)
-                    calc_time = (time.time() - t0) * 1000
-
-                    with cols[j]:
-                        st.markdown(f"#### `{ch_name}`")
-                        st.caption(f"Status: **{badge}** | ⏱️ `{calc_time:.1f} ms`")
-                        st.image(ch_img, caption=f"Shape: {ch_img.shape} | max: {ch_img.max():.2f}", width="stretch")
+# with tab7:
+#     if not (img1 and img2):
+#         st.info("Please upload images or select a pair from the dataset in the sidebar.")
+#     else:
+#         st.header("🔬 Feature Explorer")
+#         st.caption(f"Dynamic inspection of all channels registered in `PCBFeatureBuilder`. Active experiment: `{cfg.ACTIVE_EXPERIMENT}` ({cfg.IN_CHANNELS}ch)")
+#
+#         enable_feature_explorer = st.toggle(
+#             "Generate and display all channels", 
+#             value=False, 
+#             key="fe_enable_toggle",
+#             help="Enable to compute and inspect all available channels. Disabled by default to save CPU resources."
+#         )
+#
+#         if not enable_feature_explorer:
+#             st.info("💡 Enable the toggle above to generate and inspect all available channels. Disabled by default to conserve CPU resources while using other tabs.")
+#         else:
+#             builder = PCBFeatureBuilder(img1_np, img2_np, size=cfg.IMAGE_SIZE)
+#             all_channels = builder.available_channels
+#
+#             cols_per_row = 3
+#             for i in range(0, len(all_channels), cols_per_row):
+#                 batch = all_channels[i:i + cols_per_row]
+#                 cols = st.columns(cols_per_row)
+#                 for j, ch_name in enumerate(batch):
+#                     is_active = ch_name in cfg.ACTIVE_CHANNELS
+#                     badge = "🟢 In Active Preset" if is_active else "⚪ Not In Preset"
+#
+#                     t0 = time.time()
+#                     ch_img = builder.get_channel(ch_name)
+#                     calc_time = (time.time() - t0) * 1000
+#
+#                     with cols[j]:
+#                         st.markdown(f"#### `{ch_name}`")
+#                         st.caption(f"Status: **{badge}** | ⏱️ `{calc_time:.1f} ms`")
+#                         st.image(ch_img, caption=f"Shape: {ch_img.shape} | max: {ch_img.max():.2f}", width="stretch")
 
 
 
