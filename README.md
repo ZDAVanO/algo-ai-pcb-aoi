@@ -22,7 +22,14 @@ uv run pytest
 uv run python -m streamlit run src/main_st.py
 ```
 
-### 4. Training
+### 4. Prepare DeepPCB and generate masks
+
+1. Download `PCBData` from the [original DeepPCB repository](https://github.com/tangsanli5201/DeepPCB) and place it at `data/DeepPCB/PCBData/` relative to this repository. Keep the original subdirectories and `.txt` annotations.
+2. Convert the `*_test.jpg` and `*_temp.jpg` images to PNG at their original resolution. Save each PNG alongside its JPG with the same base name. The default dataset configuration scans for `*_test.png` and `*_temp.png` and matches them to the corresponding annotation by sample ID.
+3. In the Streamlit sidebar, choose **Dataset** under **Input Source**, keep the default **Data Root Directory**, and click **Scan for Files**.
+4. Open the **Mask Generator** tab, keep the **Output Directory** at `data/DeepPCB/PCBData/masks/`, and click **Generate … Masks**. The app builds pixel masks from each image pair and its bounding-box annotation. Before starting training, check that the reported number of saved masks matches the number of pairs found. Training loads pairs with a matching `*_mask.png`.
+
+### 5. Training
 ```bash
 # Baseline 2-channel (test, ref)
 uv run python src/train.py --experiment exp_2ch_baseline --epochs 50
@@ -36,7 +43,7 @@ uv run python src/train.py --experiment exp_4ch_lca_diff --epochs 50
 Pretrained U-Net (`resnet18`) checkpoints for the main ablation experiments (`ts=250`) and few-shot runs (`ts=50`) are hosted on Hugging Face:
 - **Model Repository:** [ZDAVanO/pcb-aoi-unet](https://huggingface.co/ZDAVanO/pcb-aoi-unet)
 
-Download the checkpoints into `checkpoints/` before running the Streamlit app:
+Download the checkpoints into `checkpoints/` to run model inference in the Streamlit app:
 ```bash
 uv run --with huggingface_hub hf download ZDAVanO/pcb-aoi-unet --local-dir checkpoints
 ```

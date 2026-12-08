@@ -192,3 +192,4 @@ cython_debug/
 /archive
 /experiments
 tools/generate_thesis_figures.py
+/tools/jpeg2png_1.02_x64.exe
