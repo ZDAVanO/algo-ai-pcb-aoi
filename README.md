@@ -7,7 +7,7 @@ Multiclass defect segmentation for Printed Circuit Boards (PCBs) on the DeepPCB 
 ### 1. Installation
 Environment and dependencies are managed via [`uv`](https://docs.astral.sh/uv/):
 ```bash
-git clone https://github.com/olehivaniuk/algo-ai-pcb-aoi.git
+git clone https://github.com/ZDAVanO/algo-ai-pcb-aoi.git
 cd algo-ai-pcb-aoi
 uv sync
 ```
@@ -45,7 +45,7 @@ Pretrained U-Net (`resnet18`) checkpoints for the main ablation experiments (`ts
 
 Download the checkpoints into `checkpoints/` to run model inference in the Streamlit app:
 ```bash
-uv run --with huggingface_hub hf download ZDAVanO/pcb-aoi-unet --local-dir checkpoints
+uv run hf download ZDAVanO/pcb-aoi-unet --local-dir checkpoints
 ```
 
 ## Experiment Presets
@@ -53,10 +53,8 @@ uv run --with huggingface_hub hf download ZDAVanO/pcb-aoi-unet --local-dir check
 | Preset | Channels | Description |
 |---|---|---|
 | `exp_2ch_baseline` | `test, ref` | Raw grayscale image pair (end-to-end baseline) |
-| `exp_3ch_diff` | `test, ref, diff_clean` | Added morphological difference map |
-| `exp_3ch_lca` | `test, ref, lca` | Added Local Correlation Analysis map |
+| `exp_3ch_diff_lca` | `test, ref, diff_lca` | Added difference map refined by LCA |
 | `exp_4ch_lca_diff` | `test, ref, diff_lost_lca, diff_added_lca` | Separated lost/added copper with LCA |
-| `exp_5ch_edges` | `4ch + edges_mask` | 4ch + template gradient edges |
 | `exp_5ch_skel` | `4ch + skel_ref` | 4ch + template track skeletonization |
 
 ## Project Structure
